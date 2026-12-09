@@ -33,6 +33,8 @@ export namespace models {
 	    label: string;
 	    type: string;
 	    group?: string;
+	    environment?: string;
+	    comments?: string;
 	    localPort: number;
 	    remotePort: number;
 	    remoteHost?: string;
@@ -59,6 +61,8 @@ export namespace models {
 	        this.label = source["label"];
 	        this.type = source["type"];
 	        this.group = source["group"];
+	        this.environment = source["environment"];
+	        this.comments = source["comments"];
 	        this.localPort = source["localPort"];
 	        this.remotePort = source["remotePort"];
 	        this.remoteHost = source["remoteHost"];

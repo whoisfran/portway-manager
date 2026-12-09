@@ -11,12 +11,14 @@ const ProfileExportVersion = 1
 // (campo "profile" de Favorite), y en SSH la password/passphrase/ruta
 // de llave privada. Quien importa debe poner los suyos.
 type ExportedProfile struct {
-	Label      string       `json:"label"`
-	Type       FavoriteType `json:"type"`
-	Group      string       `json:"group,omitempty"`
-	LocalPort  int          `json:"localPort"`
-	RemotePort int          `json:"remotePort"`
-	RemoteHost string       `json:"remoteHost,omitempty"`
+	Label       string       `json:"label"`
+	Type        FavoriteType `json:"type"`
+	Group       string       `json:"group,omitempty"`
+	Environment Environment  `json:"environment,omitempty"`
+	Comments    string       `json:"comments,omitempty"`
+	LocalPort   int          `json:"localPort"`
+	RemotePort  int          `json:"remotePort"`
+	RemoteHost  string       `json:"remoteHost,omitempty"`
 
 	// SSM
 	Region        string `json:"region,omitempty"`

@@ -22,6 +22,15 @@ const (
 	SSHAuthMethodPrivateKey SSHAuthMethod = "privateKey"
 )
 
+// Environment tags a profile as production or development; empty means
+// no environment. Informational only, for the UI.
+type Environment string
+
+const (
+	EnvironmentProd Environment = "prod"
+	EnvironmentDev  Environment = "dev"
+)
+
 // Favorite representa un perfil de conexion guardado por el usuario
 // (instancia SSM o host SSH, puertos, credenciales) para reutilizarlo
 // desde la lista de conexiones sin volver a llenar el formulario.
@@ -36,7 +45,9 @@ type Favorite struct {
 	// Group es un nombre libre para agrupar perfiles en la lista
 	// (p.ej. "Producción", "Cliente ACME"); puramente organizativo,
 	// no lo usa ningun TunnelStrategy ni afecta como se abre el tunel.
-	Group string `json:"group,omitempty"`
+	Group       string      `json:"group,omitempty"`
+	Environment Environment `json:"environment,omitempty"`
+	Comments    string      `json:"comments,omitempty"`
 
 	// Comunes a SSM y SSH: puerto local donde escucha el tunel y, si
 	// RemoteHost viene vacio, el destino es el target mismo -- la
@@ -78,6 +89,9 @@ func (f Favorite) Validate() error {
 	}
 	if f.Type != FavoriteTypeSSM && f.Type != FavoriteTypeSSH {
 		return fmt.Errorf("tipo de perfil invalido: %q", f.Type)
+	}
+	if f.Environment != "" && f.Environment != EnvironmentProd && f.Environment != EnvironmentDev {
+		return fmt.Errorf("entorno invalido: %q", f.Environment)
 	}
 	if f.LocalPort <= 0 || f.RemotePort <= 0 {
 		return fmt.Errorf("puertos invalidos")

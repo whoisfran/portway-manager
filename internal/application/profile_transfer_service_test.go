@@ -81,3 +81,24 @@ func TestImportResultNeverHasNilFailures(t *testing.T) {
 		t.Error("Failures = nil, want non-nil empty slice (se serializa como null y rompe el tipo TS generado)")
 	}
 }
+
+func TestExportImportRoundTripKeepsEnvironmentAndComments(t *testing.T) {
+	source := &fakeProfileService{saved: []models.Favorite{
+		{Label: "DB", Type: models.FavoriteTypeSSM, InstanceID: "i-1", LocalPort: 5432, RemotePort: 5432,
+			Environment: models.EnvironmentProd, Comments: "read-only replica"},
+	}}
+	exported, err := NewProfileTransferService(source).Export()
+	if err != nil {
+		t.Fatalf("Export() error = %v", err)
+	}
+
+	target := &fakeProfileService{}
+	if _, err := NewProfileTransferService(target).Import(exported); err != nil {
+		t.Fatalf("Import() error = %v", err)
+	}
+
+	got := target.saved[0]
+	if got.Environment != models.EnvironmentProd || got.Comments != "read-only replica" {
+		t.Errorf("got environment=%q comments=%q, want prod / read-only replica", got.Environment, got.Comments)
+	}
+}
