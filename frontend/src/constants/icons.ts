@@ -19,7 +19,6 @@ export const icons = {
 	inbox: 'i-tabler-inbox',
 	local: 'i-tabler-device-desktop',
 	maximise: 'i-tabler-square',
-	minimise: 'i-tabler-minus',
 	play: 'i-tabler-player-play',
 	refresh: 'i-tabler-refresh',
 	restore: 'i-tabler-box-multiple',

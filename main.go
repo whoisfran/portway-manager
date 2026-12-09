@@ -113,8 +113,8 @@ func main() {
 		Height:    800,
 		MinWidth:  960,
 		MinHeight: 600,
-		// Sin marco nativo: la barra de titulo (icono, titulo, minimizar/
-		// maximizar/cerrar) la dibuja el frontend (ver AppHeader.vue).
+		// Sin marco nativo: la barra de titulo (icono, titulo, maximizar/
+		// cerrar) la dibuja el frontend (ver AppHeader.vue).
 		Frameless: true,
 		// Starts hidden and is shown on app:ready, so the webview's blank
 		// first paint is never visible.

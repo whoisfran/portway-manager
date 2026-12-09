@@ -18,8 +18,7 @@ import (
 const maxTrayProfiles = 8
 
 // windowHidden indica si la ventana principal esta oculta en la
-// bandeja (por el boton de minimizar o por el hook de minimizado
-// nativo). Se consulta antes de emitir una notificacion de sistema:
+// bandeja (al cerrarla). Se consulta antes de emitir una notificacion de sistema:
 // solo tiene sentido avisar por ese canal cuando el usuario no esta ya
 // viendo la ventana (y, por lo tanto, el aviso en pantalla del propio
 // frontend).
@@ -108,7 +107,7 @@ func setTrayIcon(key string, apply func()) {
 var trayDone = make(chan struct{})
 
 // setupTray arma el icono y el menu de la bandeja del sistema y engancha
-// el minimizado nativo de la ventana. Se invoca antes de app.Run, por
+// el cierre de la ventana. Se invoca antes de app.Run, por
 // lo que mainWindow ya debe estar asignada.
 func setupTray(wailsApp *wails.App, app *App) {
 	systemTray = wailsApp.SystemTray.New()
@@ -125,16 +124,6 @@ func setupTray(wailsApp *wails.App, app *App) {
 	// StatusNotifierItem; donde no lo soporte, "Abrir" en el menu
 	// sigue funcionando.
 	systemTray.OnClick(showWindow)
-
-	// Complementa al boton de minimizar del header propio (ver
-	// App.HideToTray): la ventana no tiene marco nativo, pero el
-	// sistema operativo/gestor de ventanas igual puede minimizarla por
-	// otras vias (atajo de teclado, boton derecho sobre la barra de
-	// tareas, etc). Para que "minimizar" ocurra siempre por la bandeja
-	// sin importar como se disparo, se reemplaza por un ocultamiento.
-	mainWindow.OnWindowEvent(events.Common.WindowMinimise, func(_ *wails.WindowEvent) {
-		hideWindow()
-	})
 
 	// Closing the window (Alt+F4, window manager) only hides it; the app
 	// exits solely through the tray Quit item.
