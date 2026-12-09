@@ -2,10 +2,11 @@ package main
 
 import (
 	"context"
+	"log"
 	"os"
 	"path/filepath"
 
-	"github.com/wailsapp/wails/v2/pkg/runtime"
+	wails "github.com/wailsapp/wails/v3/pkg/application"
 
 	"portway-manager/internal/application"
 	"portway-manager/internal/domain"
@@ -56,30 +57,30 @@ func NewApp(
 	}
 }
 
-// startup se ejecuta cuando Wails termina de inicializar la ventana.
-// Guardamos el contexto para poder emitir eventos y abrir el
-// navegador mas adelante.
-func (a *App) startup(ctx context.Context) {
+// ServiceStartup se ejecuta al arrancar Wails; el contexto vive hasta
+// justo antes del apagado y lo usan las consultas a AWS.
+func (a *App) ServiceStartup(ctx context.Context, _ wails.ServiceOptions) error {
 	a.ctx = ctx
-	a.tunnelService.SetContext(ctx)
+	return nil
 }
 
-// shutdown se ejecuta al cerrar la app: detiene los tuneles activos
-// para no dejar procesos "aws ssm start-session" huerfanos.
-func (a *App) shutdown(_ context.Context) {
+// ServiceShutdown se ejecuta al cerrar la app: detiene los tuneles
+// activos para no dejar procesos "aws ssm start-session" huerfanos.
+func (a *App) ServiceShutdown() error {
 	a.tunnelService.StopAll()
 	close(trayDone)
+	return nil
 }
 
 // HideToTray oculta la ventana principal en la bandeja del sistema en
 // vez de minimizarla de verdad: el proceso sigue corriendo (los
 // tuneles activos no se interrumpen) y la ventana se recupera dando
 // clic en el icono de la bandeja o en "Abrir" de su menu (ver tray.go).
-// La usa el boton de minimizar del titlebar propio (ver TitleBar.vue),
+// La usa el boton de minimizar del header propio (ver AppHeader.vue),
 // ya que al no haber marco nativo (Frameless) minimizar de verdad no
-// tendria forma de deshacerse sin un titlebar visible.
+// tendria forma de deshacerse sin un header visible.
 func (a *App) HideToTray() {
-	hideWindow(a.ctx)
+	hideWindow()
 }
 
 func (a *App) CheckPrerequisites() models.Prerequisites {
@@ -115,7 +116,13 @@ func (a *App) CheckForUpdates() (models.UpdateInfo, error) {
 // de GitHub que CheckForUpdates encontro. Esta app no se autoactualiza
 // -- el usuario baja e instala la version nueva el mismo.
 func (a *App) OpenUpdateURL(url string) {
-	runtime.BrowserOpenURL(a.ctx, url)
+	openURL(url)
+}
+
+func openURL(url string) {
+	if err := wails.Get().Browser.OpenURL(url); err != nil {
+		log.Printf("no se pudo abrir %s en el navegador: %v", url, err)
+	}
 }
 
 // ---------- Perfiles y regiones de AWS ----------
@@ -207,13 +214,14 @@ func (a *App) DeleteFavorite(id string) error {
 // Devuelve una ruta vacia (sin error) si el usuario cierra el dialogo
 // sin elegir nada.
 func (a *App) ExportFavorites() (string, error) {
-	path, err := runtime.SaveFileDialog(a.ctx, runtime.SaveDialogOptions{
-		Title:           "Exportar perfiles de conexión",
-		DefaultFilename: "portway-manager-perfiles.json",
-		Filters: []runtime.FileFilter{
+	path, err := wails.Get().Dialog.SaveFileWithOptions(&wails.SaveFileDialogOptions{
+		Title:    "Exportar perfiles de conexión",
+		Filename: "portway-manager-perfiles.json",
+		Filters: []wails.FileFilter{
 			{DisplayName: "JSON (*.json)", Pattern: "*.json"},
 		},
-	})
+		Window: mainWindow,
+	}).PromptForSingleSelection()
 	if err != nil || path == "" {
 		return "", err
 	}
@@ -233,12 +241,13 @@ func (a *App) ExportFavorites() (string, error) {
 // Devuelve un ImportResult vacio (sin error) si el usuario cierra el
 // dialogo sin elegir nada.
 func (a *App) ImportFavorites() (models.ImportResult, error) {
-	path, err := runtime.OpenFileDialog(a.ctx, runtime.OpenDialogOptions{
+	path, err := wails.Get().Dialog.OpenFileWithOptions(&wails.OpenFileDialogOptions{
 		Title: "Importar perfiles de conexión",
-		Filters: []runtime.FileFilter{
+		Filters: []wails.FileFilter{
 			{DisplayName: "JSON (*.json)", Pattern: "*.json"},
 		},
-	})
+		Window: mainWindow,
+	}).PromptForSingleSelection()
 	if err != nil || path == "" {
 		return models.ImportResult{}, err
 	}
@@ -259,18 +268,19 @@ func (a *App) ImportFavorites() (models.ImportResult, error) {
 // vivir estas llaves. Devuelve una ruta vacia (sin error) si el
 // usuario cierra el dialogo sin elegir nada.
 func (a *App) PickPrivateKeyFile() (string, error) {
-	options := runtime.OpenDialogOptions{
+	options := &wails.OpenFileDialogOptions{
 		Title: "Seleccionar llave privada SSH",
 		// Muchos gestores de llaves (~/.ssh) son directorios ocultos;
 		// sin esto el usuario no podria ni navegar hasta sus llaves.
 		ShowHiddenFiles: true,
+		Window:          mainWindow,
 	}
 	if home, err := os.UserHomeDir(); err == nil {
 		if sshDir := filepath.Join(home, ".ssh"); dirExists(sshDir) {
-			options.DefaultDirectory = sshDir
+			options.Directory = sshDir
 		}
 	}
-	return runtime.OpenFileDialog(a.ctx, options)
+	return wails.Get().Dialog.OpenFileWithOptions(options).PromptForSingleSelection()
 }
 
 func dirExists(path string) bool {
@@ -285,6 +295,6 @@ func dirExists(path string) bool {
 // Plugin, usadas cuando CheckPrerequisites reporta que falta alguno.
 func (a *App) OpenAwsInstallDocs() {
 	for _, url := range domain.PrerequisitesDocs {
-		runtime.BrowserOpenURL(a.ctx, url)
+		openURL(url)
 	}
 }

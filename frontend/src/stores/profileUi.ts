@@ -49,8 +49,8 @@ export const useProfileUiStore = defineStore('profileUi', () => {
 		selectedProfileId.value = id;
 	}
 
-	// window.runtime todavia no existe corriendo el frontend suelto (vite
-	// dev sin Wails, p.ej.): sin el try/catch, EventsOn tira un error
+	// El runtime de Wails todavia no existe corriendo el frontend suelto (vite
+	// dev sin Wails, p.ej.): sin el try/catch, Events.On tira un error
 	// sincronico aqui mismo que tumba el arranque de toda la app (ver el
 	// mismo patron en stores/theme.ts).
 	try {

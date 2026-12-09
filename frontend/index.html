@@ -7,6 +7,26 @@
 		<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
 		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
 		<title>Portway Manager</title>
+		<script>
+			// Keep in sync with stores/theme.ts (key and 'dark' default): sets the
+			// theme class before CSS loads to avoid a flash.
+			(function () {
+				var m = localStorage.getItem('portway-theme');
+				if (m !== 'light' && m !== 'system') m = 'dark';
+				if (m === 'system') m = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+				document.documentElement.classList.add(m);
+			})();
+		</script>
+		<style>
+			html.dark,
+			html.dark body {
+				background: #0e1015;
+			}
+			html.light,
+			html.light body {
+				background: #f7f7fa;
+			}
+		</style>
 	</head>
 	<body>
 		<div id="app" class="isolate"></div>

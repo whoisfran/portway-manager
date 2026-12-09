@@ -1,7 +1,6 @@
 package application
 
 import (
-	"context"
 	"fmt"
 	"io"
 	"strings"
@@ -110,8 +109,6 @@ type fakePublisher struct {
 func newFakePublisher() *fakePublisher {
 	return &fakePublisher{statuses: make(chan *models.Tunnel, 32)}
 }
-
-func (p *fakePublisher) SetContext(context.Context) {}
 
 func (p *fakePublisher) Publish(event string, payload any) {
 	if event == "tunnel:log" {

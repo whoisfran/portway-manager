@@ -1,39 +1,23 @@
 package infrastructure
 
 import (
-	"context"
-	"sync"
-
-	"github.com/wailsapp/wails/v2/pkg/runtime"
+	"github.com/wailsapp/wails/v3/pkg/application"
 
 	"portway-manager/internal/domain"
 )
 
-// wailsEventPublisher emite eventos hacia el frontend usando el
-// runtime de Wails. El contexto solo esta disponible una vez que la
-// app termina de arrancar, por lo que se inyecta despues via
-// SetContext en vez del constructor.
-type wailsEventPublisher struct {
-	mu  sync.RWMutex
-	ctx context.Context
-}
+// wailsEventPublisher emite eventos hacia el frontend (y hacia los
+// listeners en Go, como el de la bandeja) usando el bus de eventos de
+// Wails. Resuelve la app en cada llamada con application.Get() porque
+// el publisher se construye antes de application.New.
+type wailsEventPublisher struct{}
 
 func NewWailsEventPublisher() domain.EventPublisher {
 	return &wailsEventPublisher{}
 }
 
-func (p *wailsEventPublisher) SetContext(ctx context.Context) {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	p.ctx = ctx
-}
-
 func (p *wailsEventPublisher) Publish(event string, payload any) {
-	p.mu.RLock()
-	ctx := p.ctx
-	p.mu.RUnlock()
-
-	if ctx != nil {
-		runtime.EventsEmit(ctx, event, payload)
+	if app := application.Get(); app != nil {
+		app.Event.Emit(event, payload)
 	}
 }

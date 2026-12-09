@@ -19,11 +19,11 @@
 			"@/components/*": ["./src/components/*"],
 			"@/composables/*": ["./src/composables/*"],
 			"@/types/*": ["./src/types/*"],
-			"@wailsjs/*": ["./wailsjs/*"],
+			"@bindings/*": ["./bindings/*"],
 			"#build/ui/*": ["./node_modules/.nuxt-ui/ui/*"]
 		}
 	},
-	"include": ["src/**/*.ts", "src/**/*.d.ts", "src/**/*.tsx", "src/**/*.vue", "auto-imports.d.ts", "components.d.ts"],
+	"include": ["bindings/**/*.ts", "src/**/*.ts", "src/**/*.d.ts", "src/**/*.tsx", "src/**/*.vue", "auto-imports.d.ts", "components.d.ts"],
 	"references": [
 		{
 			"path": "./tsconfig.node.json"

@@ -1,5 +1,5 @@
 // Tipos de dominio del frontend. Coinciden en forma con los tipos que
-// wails genera en `@wailsjs/go/models` a partir del backend en Go,
+// wails genera en `bindings/portway-manager/models` a partir del backend en Go,
 // pero usan nuestro propio vocabulario (ConnectionProfile en vez de
 // Favorite, ManagedInstance en vez de Instance) para que el resto de
 // la app no dependa de los nombres generados. Al tener los mismos

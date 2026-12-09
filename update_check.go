@@ -1,11 +1,10 @@
 package main
 
 import (
-	"context"
 	"log"
 	"time"
 
-	"github.com/wailsapp/wails/v2/pkg/runtime"
+	wails "github.com/wailsapp/wails/v3/pkg/application"
 )
 
 // checkForUpdatesOnStartup consulta una sola vez, al arrancar, si hay
@@ -15,7 +14,7 @@ import (
 // se autoactualiza. Un fallo aqui (sin internet, GitHub caido, etc) no
 // debe molestar al usuario: se registra y ya, como con las
 // notificaciones de sistema (ver main.go).
-func checkForUpdatesOnStartup(ctx context.Context, app *App) {
+func checkForUpdatesOnStartup(app *App) {
 	// Deja que la ventana termine de montar antes de la primera
 	// consulta de red, para no competir por recursos justo al abrir.
 	time.Sleep(3 * time.Second)
@@ -26,6 +25,6 @@ func checkForUpdatesOnStartup(ctx context.Context, app *App) {
 		return
 	}
 	if info.Available {
-		runtime.EventsEmit(ctx, "update:available", &info)
+		wails.Get().Event.Emit("update:available", &info)
 	}
 }

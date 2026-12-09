@@ -1,63 +1,45 @@
 package main
 
 import (
-	"context"
 	"fmt"
 	"sort"
 	"sync"
 	"sync/atomic"
-	"time"
 
-	"github.com/energye/systray"
-	"github.com/wailsapp/wails/v2/pkg/runtime"
+	wails "github.com/wailsapp/wails/v3/pkg/application"
+	"github.com/wailsapp/wails/v3/pkg/events"
 
 	"portway-manager/models"
 )
 
-// maxTrayProfileSlots limita cuantas lineas de "perfiles activos" se
-// muestran en el menu de la bandeja. energye/systray no permite
-// quitar items ya creados (solo Show()/Hide()), asi que se reserva un
-// numero fijo de renglones por adelantado y se muestran/ocultan segun
-// haga falta; si hay mas tuneles activos que renglones, el sobrante se
-// resume en un ultimo item ("y N mas").
-const maxTrayProfileSlots = 8
+// maxTrayProfiles limita cuantas lineas de "perfiles activos" se
+// muestran en el menu de la bandeja; si hay mas tuneles activos, el
+// sobrante se resume en un ultimo item ("y N mas").
+const maxTrayProfiles = 8
 
 // windowHidden indica si la ventana principal esta oculta en la
-// bandeja (por el boton de minimizar o por el watcher de minimizado
+// bandeja (por el boton de minimizar o por el hook de minimizado
 // nativo). Se consulta antes de emitir una notificacion de sistema:
 // solo tiene sentido avisar por ese canal cuando el usuario no esta ya
 // viendo la ventana (y, por lo tanto, el aviso en pantalla del propio
 // frontend).
 var windowHidden atomic.Bool
 
-// appCtx guarda el contexto de Wails para que los callbacks del menu
-// de bandeja (que corren en goroutines propias de energye/systray, no
-// en las de Wails) puedan invocar el runtime aunque se disparen antes
-// de que App.startup lo haya fijado.
+// quitting is set by the tray Quit item. App.Quit closes every window,
+// which fires WindowClosing; the hook must not cancel it in that case.
+var quitting atomic.Bool
+
+// mainWindow y systemTray se asignan en main antes de app.Run, es decir
+// antes de que pueda dispararse cualquier callback que los use.
 var (
-	appCtxMu sync.RWMutex
-	appCtx   context.Context
+	mainWindow *wails.WebviewWindow
+	systemTray *wails.SystemTray
 )
 
-func setAppContext(ctx context.Context) {
-	appCtxMu.Lock()
-	appCtx = ctx
-	appCtxMu.Unlock()
-}
-
-func getAppContext() context.Context {
-	appCtxMu.RLock()
-	defer appCtxMu.RUnlock()
-	return appCtx
-}
-
-type trayMenu struct {
-	header       *systray.MenuItem
-	profileSlots [maxTrayProfileSlots]*systray.MenuItem
-	overflow     *systray.MenuItem
-}
-
-var tray trayMenu
+var (
+	trayMenuMu sync.Mutex
+	trayMenu   *wails.Menu
+)
 
 // trayState is the aggregate state of all tunnels shown by the tray icon
 // (see applyTrayIcon in trayicon_*.go).
@@ -120,105 +102,78 @@ func setTrayIcon(key string, apply func()) {
 	apply()
 }
 
-// trayDone se cierra al apagar la app para detener el watcher de
-// minimizado nativo (ver watchMinimize). No hay problema si el
-// proceso termina sin llegar a cerrarlo: es una sola goroutine que
-// muere con el proceso de todas formas.
+// trayDone se cierra al apagar la app para detener las goroutines de
+// fondo (ver watchSystemTheme, watchTrayTheme y las notificaciones de
+// Linux). No hay problema si el proceso termina sin llegar a cerrarlo.
 var trayDone = make(chan struct{})
 
-// setupTray arma el icono y el menu de la bandeja del sistema. Se
-// invoca como el callback "onReady" de systray.RunWithExternalLoop
-// (ver main.go), antes de que Wails termine de inicializar la
-// ventana: por eso los manejadores de clic resuelven el contexto en
-// el momento (getAppContext) en vez de recibirlo por parametro.
-func setupTray(app *App) {
+// setupTray arma el icono y el menu de la bandeja del sistema y engancha
+// el minimizado nativo de la ventana. Se invoca antes de app.Run, por
+// lo que mainWindow ya debe estar asignada.
+func setupTray(wailsApp *wails.App, app *App) {
+	systemTray = wailsApp.SystemTray.New()
+	trayMenu = wails.NewMenu()
+	systemTray.SetMenu(trayMenu)
+	systemTray.SetTooltip("Portway Manager")
 	refreshTrayIcon()
 	watchTrayTheme()
-	systray.SetTooltip("Portway Manager")
 
-	mOpen := systray.AddMenuItem("Abrir", "Mostrar la ventana de Portway Manager")
-	systray.AddSeparator()
-
-	tray.header = systray.AddMenuItem("Sin conexiones activas", "")
-	tray.header.Disable()
-	for i := range tray.profileSlots {
-		slot := systray.AddMenuItem("", "")
-		slot.Disable()
-		slot.Hide()
-		tray.profileSlots[i] = slot
-	}
-	tray.overflow = systray.AddMenuItem("", "")
-	tray.overflow.Disable()
-	tray.overflow.Hide()
-
-	systray.AddSeparator()
-	mQuit := systray.AddMenuItem("Salir", "Cerrar Portway Manager por completo (detiene los tuneles activos)")
-
-	mOpen.Click(func() { showWindow(getAppContext()) })
 	// En Windows y macOS el clic izquierdo no muestra el menu por
 	// defecto (a diferencia del clic derecho), asi que se usa para
 	// reabrir la ventana. En Linux depende de que el entorno de
 	// escritorio soporte el metodo "Activate" del protocolo
 	// StatusNotifierItem; donde no lo soporte, "Abrir" en el menu
 	// sigue funcionando.
-	systray.SetOnClick(func(_ systray.IMenu) { showWindow(getAppContext()) })
-	mQuit.Click(func() {
-		if ctx := getAppContext(); ctx != nil {
-			runtime.Quit(ctx)
-		}
+	systemTray.OnClick(showWindow)
+
+	// Complementa al boton de minimizar del header propio (ver
+	// App.HideToTray): la ventana no tiene marco nativo, pero el
+	// sistema operativo/gestor de ventanas igual puede minimizarla por
+	// otras vias (atajo de teclado, boton derecho sobre la barra de
+	// tareas, etc). Para que "minimizar" ocurra siempre por la bandeja
+	// sin importar como se disparo, se reemplaza por un ocultamiento.
+	mainWindow.OnWindowEvent(events.Common.WindowMinimise, func(_ *wails.WindowEvent) {
+		hideWindow()
 	})
 
-	refreshTrayProfiles(app)
+	// Closing the window (Alt+F4, window manager) only hides it; the app
+	// exits solely through the tray Quit item.
+	mainWindow.RegisterHook(events.Common.WindowClosing, func(e *wails.WindowEvent) {
+		if quitting.Load() {
+			return
+		}
+		e.Cancel()
+		hideWindow()
+	})
+
+	refreshTrayProfiles(wailsApp, app)
 }
 
 // showWindow restaura la ventana principal desde la bandeja: la marca
 // como visible y limpia cualquier estado de minimizado nativo que
 // pudiera tener.
-func showWindow(ctx context.Context) {
-	if ctx == nil {
+func showWindow() {
+	if mainWindow == nil {
 		return
 	}
 	windowHidden.Store(false)
 	if trayErrored.Swap(false) {
 		refreshTrayIcon()
 	}
-	runtime.WindowShow(ctx)
-	runtime.WindowUnminimise(ctx)
+	mainWindow.Show()
+	mainWindow.UnMinimise()
+	mainWindow.Focus()
 }
 
 // hideWindow oculta la ventana principal sin cerrar la app: los
 // tuneles activos siguen corriendo y la app se recupera desde el
 // icono de la bandeja.
-func hideWindow(ctx context.Context) {
-	if ctx == nil {
+func hideWindow() {
+	if mainWindow == nil {
 		return
 	}
 	windowHidden.Store(true)
-	runtime.WindowHide(ctx)
-}
-
-// watchMinimize complementa al boton de minimizar del titlebar propio
-// (ver App.HideToTray): la ventana no tiene marco nativo, pero el
-// sistema operativo/gestor de ventanas igual puede minimizarla por
-// otras vias (atajo de teclado, boton derecho sobre la barra de
-// tareas, etc). Para que "minimizar" ocurra siempre por la bandeja sin
-// importar como se disparo, se sondea el estado cada cierto tiempo y,
-// si ya quedo minimizada nativamente, se reemplaza por un ocultamiento
-// a la bandeja.
-func watchMinimize(ctx context.Context) {
-	ticker := time.NewTicker(700 * time.Millisecond)
-	defer ticker.Stop()
-
-	for {
-		select {
-		case <-trayDone:
-			return
-		case <-ticker.C:
-			if runtime.WindowIsMinimised(ctx) {
-				hideWindow(ctx)
-			}
-		}
-	}
+	mainWindow.Hide()
 }
 
 // watchTunnelStatus mantiene el resumen de perfiles activos de la
@@ -227,36 +182,36 @@ func watchMinimize(ctx context.Context) {
 // frontend/src/stores/tunnels.ts) con una notificacion de sistema. Una
 // desconexion manual ("stopped") no avisa: el usuario ya sabe que la
 // pidio.
-func watchTunnelStatus(ctx context.Context, app *App) {
-	runtime.EventsOn(ctx, "tunnel:status", func(optionalData ...interface{}) {
-		var tunnel *models.Tunnel
-		if len(optionalData) > 0 {
-			tunnel, _ = optionalData[0].(*models.Tunnel)
-		}
+//
+// Wails entrega a los listeners de Go los eventos emitidos desde Go
+// con su payload original, de ahi que Data sea un *models.Tunnel.
+func watchTunnelStatus(wailsApp *wails.App, app *App) {
+	wailsApp.Event.On("tunnel:status", func(event *wails.CustomEvent) {
+		tunnel, _ := event.Data.(*models.Tunnel)
 		failedWhileHidden := tunnel != nil && tunnel.Status == "error" && windowHidden.Load()
 		if failedWhileHidden {
 			trayErrored.Store(true)
 		}
-		refreshTrayProfiles(app)
+		refreshTrayProfiles(wailsApp, app)
 
 		if !failedWhileHidden {
 			return
 		}
-		notifyTunnelEnded(ctx, app, tunnel)
+		notifyTunnelEnded(app, tunnel)
 	})
 }
 
 // openFromNotification reabre la ventana al hacer clic en la
 // notificacion de un tunel con error y selecciona su perfil. Wails no
 // reabre la ventana por su cuenta, hay que pedirselo explicitamente.
-func openFromNotification(ctx context.Context, favoriteID string) {
-	showWindow(ctx)
+func openFromNotification(favoriteID string) {
+	showWindow()
 	if favoriteID != "" {
-		runtime.EventsEmit(ctx, "profile:select-requested", favoriteID)
+		wails.Get().Event.Emit("profile:select-requested", favoriteID)
 	}
 }
 
-func notifyTunnelEnded(ctx context.Context, app *App, tunnel *models.Tunnel) {
+func notifyTunnelEnded(app *App, tunnel *models.Tunnel) {
 	label := tunnelDisplayLabel(favoritesByID(app), tunnel)
 
 	title := "Conexion interrumpida"
@@ -265,15 +220,15 @@ func notifyTunnelEnded(ctx context.Context, app *App, tunnel *models.Tunnel) {
 		body = fmt.Sprintf("%s: %s", label, tunnel.Message)
 	}
 
-	sendNotification(ctx, tunnel.ID, title, body, tunnel.Request.FavoriteID)
+	sendNotification(tunnel.ID, title, body, tunnel.Request.FavoriteID)
 }
 
-// refreshTrayProfiles reconstruye el resumen de "perfiles activos" del
-// menu de la bandeja a partir de los tuneles que sigue el
+// refreshTrayProfiles reconstruye el menu de la bandeja, incluido el
+// resumen de "perfiles activos", a partir de los tuneles que sigue el
 // TunnelService. Se ordenan por inicio para que la lista no cambie de
 // orden en cada refresco (el mapa interno del servicio no garantiza
 // ningun orden).
-func refreshTrayProfiles(app *App) {
+func refreshTrayProfiles(wailsApp *wails.App, app *App) {
 	tunnels := app.tunnelService.List()
 	sort.Slice(tunnels, func(i, j int) bool {
 		return tunnels[i].StartedAt.Before(tunnels[j].StartedAt)
@@ -282,28 +237,41 @@ func refreshTrayProfiles(app *App) {
 	trayCurrentState.Store(aggregateTrayState(tunnels))
 	refreshTrayIcon()
 
-	if len(tunnels) == 0 {
-		tray.header.SetTitle("Sin conexiones activas")
-	} else {
-		tray.header.SetTitle(fmt.Sprintf("Perfiles activos (%d)", len(tunnels)))
-	}
-
 	favorites := favoritesByID(app)
-	for i, slot := range tray.profileSlots {
-		if i >= len(tunnels) {
-			slot.Hide()
-			continue
+
+	trayMenuMu.Lock()
+	defer trayMenuMu.Unlock()
+
+	trayMenu.Clear()
+	trayMenu.Add("Abrir").
+		SetTooltip("Mostrar la ventana de Portway Manager").
+		OnClick(func(_ *wails.Context) { showWindow() })
+	trayMenu.AddSeparator()
+
+	if len(tunnels) == 0 {
+		trayMenu.Add("Sin conexiones activas").SetEnabled(false)
+	} else {
+		trayMenu.Add(fmt.Sprintf("Perfiles activos (%d)", len(tunnels))).SetEnabled(false)
+	}
+	for i, t := range tunnels {
+		if i >= maxTrayProfiles {
+			break
 		}
-		slot.SetTitle(fmt.Sprintf("%s -> %d", tunnelDisplayLabel(favorites, tunnels[i]), tunnels[i].Request.LocalPort))
-		slot.Show()
+		trayMenu.Add(fmt.Sprintf("%s -> %d", tunnelDisplayLabel(favorites, t), t.Request.LocalPort)).SetEnabled(false)
+	}
+	if extra := len(tunnels) - maxTrayProfiles; extra > 0 {
+		trayMenu.Add(fmt.Sprintf("y %d mas...", extra)).SetEnabled(false)
 	}
 
-	if extra := len(tunnels) - len(tray.profileSlots); extra > 0 {
-		tray.overflow.SetTitle(fmt.Sprintf("y %d mas...", extra))
-		tray.overflow.Show()
-	} else {
-		tray.overflow.Hide()
-	}
+	trayMenu.AddSeparator()
+	trayMenu.Add("Salir").
+		SetTooltip("Cerrar Portway Manager por completo (detiene los tuneles activos)").
+		OnClick(func(_ *wails.Context) {
+			quitting.Store(true)
+			wailsApp.Quit()
+		})
+
+	systemTray.SetMenu(trayMenu)
 }
 
 // favoritesByID trae los perfiles guardados indexados por ID, para

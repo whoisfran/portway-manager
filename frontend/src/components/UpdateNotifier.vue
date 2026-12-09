@@ -22,8 +22,8 @@ function notify(info: UpdateInfo) {
 }
 
 onMounted(() => {
-  // window.runtime todavia no existe corriendo el frontend suelto
-  // (vite dev sin Wails, p.ej.): sin el try/catch, EventsOn tira un
+  // El runtime de Wails todavia no existe corriendo el frontend suelto
+  // (vite dev sin Wails, p.ej.): sin el try/catch, Events.On tira un
   // error sincronico (ver el mismo patron en stores/theme.ts).
   try {
     onUpdateAvailable(notify);

@@ -1,17 +1,13 @@
 package main
 
 import (
-	"context"
 	"embed"
 	"log"
+	"sync"
+	"time"
 
-	"github.com/energye/systray"
-	"github.com/wailsapp/wails/v2"
-	"github.com/wailsapp/wails/v2/pkg/options"
-	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
-	"github.com/wailsapp/wails/v2/pkg/options/linux"
-	"github.com/wailsapp/wails/v2/pkg/options/mac"
-	"github.com/wailsapp/wails/v2/pkg/options/windows"
+	wails "github.com/wailsapp/wails/v3/pkg/application"
+	"github.com/wailsapp/wails/v3/pkg/events"
 
 	"portway-manager/internal/application"
 	"portway-manager/internal/infrastructure"
@@ -36,11 +32,6 @@ var githubRepo = "whoisfran/portway-manager"
 
 func main() {
 	log.Printf("Portway Manager %s", version)
-
-	// Debe llamarse antes que cualquier cosa relacionada con Wails: GTK
-	// se inicializa dentro de wails.Run, y para entonces ya es tarde
-	// para fijar GTK_THEME (ver titlebar_linux.go).
-	ensureDarkTitleBar()
 
 	// Composition root: aqui, y solo aqui, se conectan los adaptadores
 	// de infraestructura con los casos de uso de application. Nada
@@ -71,7 +62,7 @@ func main() {
 
 	profileService := application.NewProfileService(profileStore, tunnelStrategies, secretStore)
 
-	app := NewApp(
+	portway := NewApp(
 		application.NewTunnelService(tunnelStrategies, eventPublisher, portChecker, settingsStore),
 		profileService,
 		application.NewProfileTransferService(profileService),
@@ -84,48 +75,15 @@ func main() {
 		updateChecker,
 	)
 
-	// El icono de la bandeja del sistema corre en su propio bucle nativo
-	// (vease RunWithExternalLoop: pensado justo para convivir con el
-	// bucle de otro toolkit grafico, en este caso el webview de Wails),
-	// asi que se arranca antes de wails.Run y se cierra despues de que
-	// este retorne, cuando la app ya termino de cerrarse por completo.
-	trayStart, trayEnd := systray.RunWithExternalLoop(func() { setupTray(app) }, func() {})
-	trayStart()
-
-	err = wails.Run(&options.App{
-		Title:     "Portway Manager",
-		Width:     1280,
-		Height:    800,
-		MinWidth:  960,
-		MinHeight: 600,
-		// Sin marco nativo: la barra de titulo (icono, titulo, minimizar/
-		// maximizar/cerrar) la dibuja el frontend (ver AppHeader.vue). Esto
-		// tambien vuelve innecesario el theming nativo de Windows/GTK que
-		// se ajustaba antes (ya no hay barra de titulo nativa que colorear).
-		Frameless: true,
-		AssetServer: &assetserver.Options{
-			Assets: assets,
-		},
-		// Ventana completamente transparente: las esquinas redondeadas las
-		// dibuja el CSS (ver #app en main.css), no el sistema operativo.
-		// macOS y Windows 11 redondean solos las ventanas normales, pero
-		// eso depende de cada OS/version -- Linux no lo hace nunca. Al
-		// pintar el redondeado nosotros mismos se ve igual en los tres,
-		// sin depender de lo que cada uno decida hacer por su cuenta.
-		BackgroundColour: &options.RGBA{R: 0, G: 0, B: 0, A: 0},
-		OnStartup: func(ctx context.Context) {
-			app.startup(ctx)
-
-			setAppContext(ctx)
-			initNotifications(ctx)
-			watchTunnelStatus(ctx, app)
-			go watchMinimize(ctx)
-			go watchSystemTheme(ctx)
-			go checkForUpdatesOnStartup(ctx, app)
-		},
-		OnShutdown: app.shutdown,
-		Bind: []any{
-			app,
+	wailsApp := wails.New(wails.Options{
+		Name:        "Portway Manager",
+		Description: "Cliente de escritorio para gestionar perfiles de conexion y abrir tuneles de port-forwarding via AWS Systems Manager (SSM) o SSH",
+		Services: append(
+			[]wails.Service{wails.NewService(portway)},
+			notificationServices()...,
+		),
+		Assets: wails.AssetOptions{
+			Handler: wails.AssetFileServerFS(assets),
 		},
 		// Red de seguridad para cuando el icono de la bandeja no logra
 		// registrarse (p.ej. GNOME sin la extension "AppIndicator and
@@ -135,26 +93,63 @@ func main() {
 		// usuario intenta abrir la app de nuevo mientras ya hay una
 		// instancia corriendo, en vez de una segunda ventana se
 		// muestra la que ya estaba oculta.
-		SingleInstanceLock: &options.SingleInstanceLock{
-			UniqueId: "portway-manager-3f2504e0-4f89-11d3-9a0c-0305e82c3301",
-			OnSecondInstanceLaunch: func(_ options.SecondInstanceData) {
-				showWindow(getAppContext())
+		SingleInstance: &wails.SingleInstanceOptions{
+			UniqueID: "portway-manager-3f2504e0-4f89-11d3-9a0c-0305e82c3301",
+			OnSecondInstanceLaunch: func(_ wails.SecondInstanceData) {
+				showWindow()
 			},
 		},
-		Linux: &linux.Options{
-			WindowIsTranslucent: true,
+		Linux: wails.LinuxOptions{
+			// Agrupa la ventana con portway-manager.desktop
+			// (StartupWMClass) en vez del app id por defecto "org.wails.*".
+			ProgramName: "portway-manager",
 		},
-		Windows: &windows.Options{
-			WindowIsTranslucent: true,
-		},
-		Mac: &mac.Options{
+	})
+
+	mainWindow = wailsApp.Window.NewWithOptions(wails.WebviewWindowOptions{
+		Name:      "main",
+		Title:     "Portway Manager",
+		Width:     1280,
+		Height:    800,
+		MinWidth:  960,
+		MinHeight: 600,
+		// Sin marco nativo: la barra de titulo (icono, titulo, minimizar/
+		// maximizar/cerrar) la dibuja el frontend (ver AppHeader.vue).
+		Frameless: true,
+		// Starts hidden and is shown on app:ready, so the webview's blank
+		// first paint is never visible.
+		Hidden:          true,
+		InitialPosition: wails.WindowCentered,
+		URL:             "/",
+		// Ventana completamente transparente: las esquinas redondeadas las
+		// dibuja el CSS (ver #app en main.css), no el sistema operativo.
+		// macOS y Windows 11 redondean solos las ventanas normales, pero
+		// eso depende de cada OS/version -- Linux no lo hace nunca. Al
+		// pintar el redondeado nosotros mismos se ve igual en los tres,
+		// sin depender de lo que cada uno decida hacer por su cuenta.
+		BackgroundType:   wails.BackgroundTypeTransparent,
+		BackgroundColour: wails.NewRGBA(0, 0, 0, 0),
+		Linux: wails.LinuxWindow{
 			WindowIsTranslucent: true,
 		},
 	})
 
-	trayEnd()
+	setupTray(wailsApp, portway)
+	watchTunnelStatus(wailsApp, portway)
+	initNotifications()
 
-	if err != nil {
+	var showOnce sync.Once
+	showWhenReady := func() { showOnce.Do(showWindow) }
+	wailsApp.Event.On("app:ready", func(_ *wails.CustomEvent) { showWhenReady() })
+
+	wailsApp.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(_ *wails.ApplicationEvent) {
+		// Fallback so a frontend failure never leaves an invisible app.
+		time.AfterFunc(3*time.Second, showWhenReady)
+		go watchSystemTheme()
+		go checkForUpdatesOnStartup(portway)
+	})
+
+	if err := wailsApp.Run(); err != nil {
 		log.Fatalf("Error: %v", err)
 	}
 }

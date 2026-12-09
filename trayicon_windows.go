@@ -6,13 +6,12 @@ import (
 	_ "embed"
 	"time"
 
-	"github.com/energye/systray"
 	"golang.org/x/sys/windows/registry"
 )
 
-// Iconos de la bandeja en Windows: deben ser .ico (energye/systray los
-// escribe a un archivo temporal y los carga con LoadImage), a
-// diferencia de Linux/macOS que esperan PNG. "light"/"dark" se refiere
+// Iconos de la bandeja en Windows: se usan .ico (SystemTray.SetIcon
+// tambien acepta PNG, pero asi se conservan los assets de siempre).
+// "light"/"dark" se refiere
 // al fondo de la barra de tareas: glifo negro y blanco respectivamente.
 var (
 	//go:embed build/tray/windows/tray-idle-light.ico
@@ -50,7 +49,7 @@ func applyTrayIcon(state trayState) {
 		variant, key = 0, "light"
 	}
 	icon := trayIcons[state][variant]
-	setTrayIcon(string(state)+"-"+key, func() { systray.SetIcon(icon) })
+	setTrayIcon(string(state)+"-"+key, func() { systemTray.SetIcon(icon) })
 }
 
 // taskbarUsesLightTheme lee el tema de la barra de tareas

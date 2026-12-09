@@ -1,15 +1,17 @@
 {
 	"fixed": {
-		"file_version": "{{.Info.ProductVersion}}"
+		"file_version": "0.3.0",
+		"product_version": "0.3.0"
 	},
 	"info": {
-		"0000": {
-			"ProductVersion": "{{.Info.ProductVersion}}",
-			"CompanyName": "{{.Info.CompanyName}}",
-			"FileDescription": "{{.Info.ProductName}}",
-			"LegalCopyright": "{{.Info.Copyright}}",
-			"ProductName": "{{.Info.ProductName}}",
-			"Comments": "{{.Info.Comments}}"
+		"0409": {
+			"FileVersion": "0.3.0",
+			"ProductVersion": "0.3.0",
+			"CompanyName": "whoisfran",
+			"FileDescription": "Portway Manager",
+			"LegalCopyright": "Copyright © 2026 Francisco Huchin",
+			"ProductName": "Portway Manager",
+			"Comments": "Cliente de escritorio para gestionar perfiles de conexion guardados y abrir tuneles de port-forwarding via AWS Systems Manager (SSM) o SSH"
 		}
 	}
 }

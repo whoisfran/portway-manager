@@ -5,7 +5,6 @@
 package domain
 
 import (
-	"context"
 	"io"
 
 	"portway-manager/models"
@@ -60,7 +59,6 @@ type TunnelStrategyRegistry interface {
 // hacia el exterior (en la practica, el frontend a traves de eventos
 // de Wails).
 type EventPublisher interface {
-	SetContext(ctx context.Context)
 	Publish(event string, payload any)
 }
 

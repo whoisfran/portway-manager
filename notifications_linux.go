@@ -3,13 +3,13 @@
 package main
 
 import (
-	"context"
 	"log"
 	"os"
 	"path/filepath"
 	"sync"
 
 	"github.com/godbus/dbus/v5"
+	wails "github.com/wailsapp/wails/v3/pkg/application"
 )
 
 const (
@@ -21,7 +21,7 @@ const (
 )
 
 // En Linux las notificaciones se mandan directo por D-Bus en vez de
-// usar las de Wails: Wails reporta el cierre manual de una
+// usar el servicio de notificaciones de Wails: este reporta el cierre manual de una
 // notificacion (la X, o "limpiar todo" en la bandeja de
 // notificaciones) igual que un clic, con el mismo DEFAULT_ACTION, asi
 // que no hay forma de distinguirlos desde OnNotificationResponse y la
@@ -37,7 +37,11 @@ var notifier struct {
 	pending map[uint32]string
 }
 
-func initNotifications(ctx context.Context) {
+// notificationServices no registra ningun servicio de Wails en Linux:
+// las notificaciones van directo por D-Bus (ver initNotifications).
+func notificationServices() []wails.Service { return nil }
+
+func initNotifications() {
 	conn, err := dbus.ConnectSessionBus()
 	if err != nil {
 		log.Printf("no se pudo inicializar el servicio de notificaciones: %v", err)
@@ -70,8 +74,7 @@ func initNotifications(ctx context.Context) {
 	signals := make(chan *dbus.Signal, 10)
 	conn.Signal(signals)
 
-	// Igual que watchSystemTheme: Wails no cancela ctx al apagar, asi
-	// que se cierra la conexion cuando trayDone se cierra.
+	// Se cierra la conexion cuando trayDone se cierra al apagar.
 	go func() {
 		<-trayDone
 		_ = conn.Close()
@@ -79,12 +82,12 @@ func initNotifications(ctx context.Context) {
 
 	go func() {
 		for signal := range signals {
-			handleNotificationSignal(ctx, signal)
+			handleNotificationSignal(signal)
 		}
 	}()
 }
 
-func handleNotificationSignal(ctx context.Context, signal *dbus.Signal) {
+func handleNotificationSignal(signal *dbus.Signal) {
 	if len(signal.Body) < 2 {
 		return
 	}
@@ -110,13 +113,13 @@ func handleNotificationSignal(ctx context.Context, signal *dbus.Signal) {
 	if action, _ := signal.Body[1].(string); action != defaultNotificationAction {
 		return
 	}
-	openFromNotification(ctx, favoriteID)
+	openFromNotification(favoriteID)
 }
 
 // sendNotification muestra una notificacion de sistema que, al hacer
 // clic en ella, reabre la ventana y selecciona el perfil favoriteID
 // (ver openFromNotification). El id solo lo usan otras plataformas.
-func sendNotification(_ context.Context, _ string, title, body, favoriteID string) {
+func sendNotification(_ string, title, body, favoriteID string) {
 	notifier.mu.Lock()
 	conn, appName := notifier.conn, notifier.appName
 	notifier.mu.Unlock()

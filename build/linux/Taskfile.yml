@@ -1,0 +1,27 @@
+version: '3'
+
+includes:
+  common: ../Taskfile.yml
+
+tasks:
+  build:
+    summary: Builds the application for Linux (GTK4 + WebKitGTK 6.0, needs a C toolchain)
+    deps:
+      - task: common:build:frontend
+    cmds:
+      - go build {{.BUILD_FLAGS}} -o {{.BIN_DIR}}/{{.APP_NAME}}
+    vars:
+      BUILD_FLAGS: '{{if eq .DEV "true"}}-buildvcs=false -gcflags=all="-l" -ldflags="{{.EXTRA_LDFLAGS}}"{{else}}-tags production -trimpath -buildvcs=false -ldflags="-w -s {{.EXTRA_LDFLAGS}}"{{end}}'
+    env:
+      GOOS: linux
+      CGO_ENABLED: 1
+      GOARCH: '{{.ARCH | default ARCH}}'
+
+  package:
+    summary: The Fedora RPM is built by scripts/build-fedora-local.sh (see build/README.md)
+    cmds:
+      - echo "Run ./scripts/build-fedora-local.sh to produce the RPM"
+
+  run:
+    cmds:
+      - '{{.BIN_DIR}}/{{.APP_NAME}}'

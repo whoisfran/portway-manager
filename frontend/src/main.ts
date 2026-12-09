@@ -2,7 +2,8 @@ import './assets/css/main.css';
 
 import ui from '@nuxt/ui/vue-plugin';
 import { createPinia } from 'pinia';
-import { createApp } from 'vue';
+import { Events } from '@wailsio/runtime';
+import { createApp, nextTick } from 'vue';
 import { createRouter, createWebHistory } from 'vue-router';
 import App from './App.vue';
 import { useThemeStore } from './stores/theme';
@@ -19,3 +20,14 @@ const app = createApp(App).use(createPinia()).use(router).use(ui);
 useThemeStore().init();
 
 app.mount('#app');
+
+// The window starts hidden (see main.go) and WebKitGTK does not run
+// requestAnimationFrame callbacks while hidden, so waiting for frames would
+// never fire. After nextTick the DOM is mounted and the CSS from <head> applied.
+void nextTick(() => {
+	try {
+		void Events.Emit('app:ready')?.catch(() => {});
+	} catch {
+		// No Wails runtime (plain vite in a browser).
+	}
+});

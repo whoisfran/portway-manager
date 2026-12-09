@@ -6,7 +6,7 @@ Summary:        {{.Info.Comments}}
 License:        MIT
 Packager:       {{.Author.Name}}
 
-Requires:       {{.libwebkit2gtk.PackageName}}, gtk3
+Requires:       {{.libwebkit2gtk.PackageName}}, gtk4
 BuildArch:      x86_64
 
 %description

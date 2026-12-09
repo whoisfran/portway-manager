@@ -2,18 +2,33 @@
 
 ## About
 
-This is the official Wails Vue-TS template.
+Portway Manager is a desktop client (Wails v3 + Vue) to manage saved connection
+profiles and open port-forwarding tunnels through AWS Systems Manager (SSM) or SSH.
 
-You can configure the project by editing `wails.json`. More information about the project settings can be found
-here: https://wails.io/docs/reference/project-config
+Project settings (product name, version, dev mode) live in `build/config.yml`.
+
+## Prerequisites
+
+- Go 1.27+, Node 22+
+- Wails v3 CLI: `go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0`
+- Linux: a C toolchain, `pkg-config` and the GTK 4 / WebKitGTK 6.0 development
+  packages (Fedora: `gtk4-devel webkitgtk6.0-devel`; Ubuntu 24.04+:
+  `libgtk-4-dev libwebkitgtk-6.0-dev`). The old `webkit2_41` build tag no
+  longer exists.
+- Windows: NSIS (`makensis`) to build the installer.
 
 ## Live Development
 
-To run in live development mode, run `wails dev` in the project directory. This will run a Vite development
-server that will provide very fast hot reload of your frontend changes. If you want to develop in a browser
-and have access to your Go methods, there is also a dev server that runs on http://localhost:34115. Connect
-to this in your browser, and you can call your Go code from devtools.
+Run `wails3 dev` in the project directory. It starts the Vite dev server with
+hot reload for the frontend and rebuilds/restarts the Go side on changes.
 
 ## Building
 
-To build a redistributable, production mode package, use `wails build`.
+- `wails3 build` builds the binary into `bin/`.
+- `wails3 package` creates the NSIS installer on Windows (`bin/*-installer.exe`).
+- Pass `EXTRA_LDFLAGS="-X main.version=v1.2.3 -X main.githubRepo=owner/repo"` to
+  set the version shown in the app and the repository used for update checks.
+- Fedora RPM: `./scripts/build-fedora-local.sh [version] [owner/repo]`.
+
+Bindings for the frontend are generated into `frontend/bindings` by the build
+(`wails3 generate bindings -d frontend/bindings -ts -i`).

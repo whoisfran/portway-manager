@@ -5,7 +5,6 @@ package application
 
 import (
 	"bufio"
-	"context"
 	"fmt"
 	"io"
 	"strings"
@@ -23,7 +22,6 @@ import (
 // proceso a un domain.SessionRunner, mantiene el registro de tuneles
 // activos y notifica su estado mediante un domain.EventPublisher.
 type TunnelService interface {
-	SetContext(ctx context.Context)
 	Start(req models.TunnelRequest) (*models.Tunnel, error)
 	Stop(id string) error
 	StopAll()
@@ -90,10 +88,6 @@ func NewTunnelService(
 		reconnectBackoff:  defaultReconnectBackoff,
 		stableAfter:       defaultStableAfter,
 	}
-}
-
-func (m *tunnelManager) SetContext(ctx context.Context) {
-	m.publisher.SetContext(ctx)
 }
 
 // Start valida la solicitud, comprueba que el puerto local no choque

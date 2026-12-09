@@ -6,12 +6,10 @@ import (
 	_ "embed"
 	"os"
 	"strings"
-
-	"github.com/energye/systray"
 )
 
-// Iconos de la bandeja en Linux: energye/systray decodifica estos
-// bytes como PNG (a diferencia de Windows, que espera un .ico). Se usa
+// Iconos de la bandeja en Linux: SystemTray.SetIcon espera PNG aqui
+// (en Windows acepta .ico tambien). Se usa
 // la variante de 44px para que se vea nitida en pantallas HiDPI; el
 // panel la escala al tamano que necesite.
 var (
@@ -50,7 +48,7 @@ func applyTrayIcon(state trayState) {
 		variant, key = 0, "white"
 	}
 	icon := trayIcons[state][variant]
-	setTrayIcon(string(state)+"-"+key, func() { systray.SetIcon(icon) })
+	setTrayIcon(string(state)+"-"+key, func() { systemTray.SetIcon(icon) })
 }
 
 // trayPanelIsDark decide el fondo sobre el que se dibuja el icono. La

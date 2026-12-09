@@ -1,4 +1,4 @@
-import { GetAwsAuthMethod, GetAwsDefaults, ListAwsProfiles, ListAwsRegions, ListManagedInstances } from '@wailsjs/go/main/App';
+import { App } from '@bindings/portway-manager';
 import type { AwsDefaults, ManagedInstance } from '@/types/domain';
 
 /**
@@ -7,10 +7,11 @@ import type { AwsDefaults, ManagedInstance } from '@/types/domain';
  * instancias administradas por SSM para un perfil/region dado.
  */
 export const awsEnvironmentApi = {
-	listProfiles: (): Promise<string[]> => ListAwsProfiles(),
-	listRegions: (): Promise<string[]> => ListAwsRegions(),
-	listInstances: (profile: string, region: string): Promise<ManagedInstance[]> => ListManagedInstances(profile, region),
-	getDefaults: (): Promise<AwsDefaults> => GetAwsDefaults(),
+	listProfiles: async (): Promise<string[]> => (await App.ListAwsProfiles()) ?? [],
+	listRegions: async (): Promise<string[]> => (await App.ListAwsRegions()) ?? [],
+	listInstances: async (profile: string, region: string): Promise<ManagedInstance[]> =>
+		(await App.ListManagedInstances(profile, region)) ?? [],
+	getDefaults: (): Promise<AwsDefaults> => App.GetAwsDefaults(),
 	/** Solo informativo (SSO / rol asumido / claves de acceso); no afecta como se inicia el tunel. */
-	getAuthMethod: (profile: string): Promise<string> => GetAwsAuthMethod(profile),
+	getAuthMethod: (profile: string): Promise<string> => App.GetAwsAuthMethod(profile),
 };

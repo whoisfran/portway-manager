@@ -1,4 +1,4 @@
-import { ClipboardSetText } from '@wailsjs/runtime/runtime';
+import { Clipboard } from '@wailsio/runtime';
 import { useToast } from '@nuxt/ui/composables';
 
 export function useClipboard() {
@@ -6,9 +6,8 @@ export function useClipboard() {
 
 	async function copy(text: string, what: string) {
 		try {
-			// Without the Wails runtime (plain vite dev) this throws synchronously.
-			const ok = await ClipboardSetText(text);
-			if (ok === false) throw new Error('clipboard refused');
+			// Without the Wails runtime (plain vite dev) this rejects and we fall back below.
+			await Clipboard.SetText(text);
 		} catch {
 			try {
 				await navigator.clipboard.writeText(text);

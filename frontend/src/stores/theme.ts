@@ -57,8 +57,8 @@ export const useThemeStore = defineStore('theme', () => {
 			.matchMedia('(prefers-color-scheme: dark)')
 			.addEventListener('change', (e) => (systemPrefersDark.value = e.matches));
 
-		// window.runtime todavia no existe corriendo el frontend suelto
-		// (vite dev sin Wails, p.ej.): sin este try/catch, EventsOn tira
+		// El runtime de Wails todavia no existe corriendo el frontend suelto
+		// (vite dev sin Wails, p.ej.): sin este try/catch, Events.On tira
 		// un error sincronico aqui mismo (antes del mount en main.ts) que
 		// tumba el arranque de toda la app.
 		try {

@@ -46,17 +46,17 @@ jobs:
       - name: Setup Go
         uses: actions/setup-go@v6
         with:
-          go-version: stable
+          go-version: '1.27'
 
-      - name: Install wails
+      - name: Install wails3
         shell: bash
-        run: go install github.com/wailsapp/wails/v2/cmd/wails@latest
+        run: go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0
 
       - name: Install Ubuntu prerequisites
         shell: bash
         run: |
           sudo apt-get update
-          sudo apt-get install -y libgtk-3-dev libwebkit2gtk-4.1-dev libfuse-dev libfuse2 rpm
+          sudo apt-get install -y build-essential pkg-config libgtk-4-dev libwebkitgtk-6.0-dev rpm
 
       - name: Setup Node
         uses: actions/setup-node@v3
@@ -67,8 +67,6 @@ jobs:
         shell: bash
         run: |
           npm install -g npm@9
-          jq '.info.productVersion = "${{ steps.normalise_version.outputs.version }}"' wails.json > tmp.json
-          mv tmp.json wails.json
           cd frontend
           jq '.version = "${{ steps.normalise_version.outputs.version }}"' package.json > tmp.json
           mv tmp.json package.json
@@ -77,28 +75,27 @@ jobs:
       - name: Build wails app for Linux
         shell: bash
         run: |
-          CGO_ENABLED=1 wails build -platform ${{ matrix.platform }} \
-          -ldflags "-X main.version=v${{ steps.normalise_version.outputs.version }} -X main.githubRepo=${{ github.repository }}" \
-          -tags webkit2_41 \
-          -o portway-manager
+          wails3 build EXTRA_LDFLAGS="-X main.version=v${{ steps.normalise_version.outputs.version }} -X main.githubRepo=${{ github.repository }}"
 
       - name: Setup spec template
         shell: bash
         run: |
+          cfg() { sed -n "s/^  $1: \"\(.*\)\"\(  *#.*\)\{0,1\}$/\1/p" build/config.yml | head -n 1; }
           content=$(cat build/linux/rpm/portway-manager.spec.template)
-          content=$(echo "$content" | sed -e "s/{{.Info.ProductVersion}}/$(jq -r '.info.productVersion' wails.json)/g")
-          content=$(echo "$content" | sed -e "s/{{.Info.Comments}}/$(jq -r '.info.comments' wails.json)/g")
-          content=$(echo "$content" | sed -e "s/{{.Author.Name}}/$(jq -r '.author.name' wails.json)/g")
-          content=$(echo "$content" | sed -e "s/{{.libwebkit2gtk.PackageName}}/webkit2gtk4.1/g")
+          content=$(echo "$content" | sed -e "s/{{.Info.ProductVersion}}/${{ steps.normalise_version.outputs.version }}/g")
+          content=$(echo "$content" | sed -e "s/{{.Info.Comments}}/$(cfg comments)/g")
+          content=$(echo "$content" | sed -e "s/{{.Author.Name}}/$(cfg companyName)/g")
+          content=$(echo "$content" | sed -e "s/{{.libwebkit2gtk.PackageName}}/webkitgtk6.0/g")
           content=$(echo "$content" | sed -e "s/{{.ChangelogDate}}/$(LC_ALL=C date -u +'%a %b %d %Y')/g")
           echo "$content" > build/linux/rpm/portway-manager.spec
 
       - name: Setup desktop template
         shell: bash
         run: |
+          cfg() { sed -n "s/^  $1: \"\(.*\)\"\(  *#.*\)\{0,1\}$/\1/p" build/config.yml | head -n 1; }
           content=$(cat build/linux/portway-manager_0.0.0_amd64/usr/share/applications/portway-manager.desktop)
-          content=$(echo "$content" | sed -e "s/{{.Info.ProductName}}/$(jq -r '.info.productName' wails.json)/g")
-          content=$(echo "$content" | sed -e "s/{{.Info.Comments}}/$(jq -r '.info.comments' wails.json)/g")
+          content=$(echo "$content" | sed -e "s/{{.Info.ProductName}}/$(cfg productName)/g")
+          content=$(echo "$content" | sed -e "s/{{.Info.Comments}}/$(cfg comments)/g")
           content=$(echo "$content" | sed -e "s#/usr/local/bin/portway-manager#/usr/bin/portway-manager#g")
           echo "$content" > build/linux/portway-manager.desktop
 
@@ -109,7 +106,7 @@ jobs:
           rm -rf "$topdir"
           mkdir -p "$topdir"/{BUILD,RPMS,SOURCES,SPECS,SRPMS}
 
-          install -m 0755 build/bin/portway-manager "$topdir/SOURCES/portway-manager"
+          install -m 0755 bin/portway-manager "$topdir/SOURCES/portway-manager"
           install -m 0644 build/linux/portway-manager_0.0.0_amd64/usr/share/icons/hicolor/512x512/apps/portway-manager.png "$topdir/SOURCES/portway-manager.png"
           install -m 0644 build/linux/portway-manager.desktop "$topdir/SOURCES/portway-manager.desktop"
           cp build/linux/rpm/portway-manager.spec "$topdir/SPECS/portway-manager.spec"
