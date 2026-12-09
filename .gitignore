@@ -12,3 +12,4 @@ build/linux/rpm/portway-manager.spec
 build/linux/io.github.whoisfran.PortwayManager.desktop
 build/linux/rpmbuild/
 build/linux/*.rpm
+build/linux/portway-manager.desktop

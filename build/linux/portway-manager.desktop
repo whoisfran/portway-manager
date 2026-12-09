@@ -1,9 +1,0 @@
-[Desktop Entry]
-Type=Application
-Name=Portway Manager
-Comment=Cliente de escritorio para gestionar perfiles de conexion guardados y abrir tuneles de port-forwarding via AWS Systems Manager (SSM) o SSH
-Exec=/usr/bin/portway-manager
-Icon=portway-manager
-Terminal=false
-Categories=Network;Utility;
-StartupWMClass=portway-manager
