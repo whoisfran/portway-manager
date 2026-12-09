@@ -106,13 +106,18 @@ func main() {
 		},
 	})
 
+	initialState := defaultWindowState()
+	if path, err := windowStatePath(); err == nil {
+		initialState = loadWindowState(path)
+	}
+
 	mainWindow = wailsApp.Window.NewWithOptions(wails.WebviewWindowOptions{
 		Name:      "main",
 		Title:     "Portway Manager",
-		Width:     1280,
-		Height:    800,
-		MinWidth:  960,
-		MinHeight: 600,
+		Width:     initialState.Width,
+		Height:    initialState.Height,
+		MinWidth:  minWindowWidth,
+		MinHeight: minWindowHeight,
 		// Sin marco nativo: la barra de titulo (icono, titulo, maximizar/
 		// cerrar) la dibuja el frontend (ver AppHeader.vue).
 		Frameless: true,
@@ -134,12 +139,20 @@ func main() {
 		},
 	})
 
+	trackMainWindowState(mainWindow)
 	setupTray(wailsApp, portway)
 	watchTunnelStatus(wailsApp, portway)
 	initNotifications()
 
 	var showOnce sync.Once
-	showWhenReady := func() { showOnce.Do(showWindow) }
+	showWhenReady := func() {
+		showOnce.Do(func() {
+			if initialState.Maximised {
+				mainWindow.Maximise()
+			}
+			showWindow()
+		})
+	}
 	wailsApp.Event.On("app:ready", func(_ *wails.CustomEvent) { showWhenReady() })
 
 	wailsApp.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(_ *wails.ApplicationEvent) {

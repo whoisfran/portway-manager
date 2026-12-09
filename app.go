@@ -67,6 +67,7 @@ func (a *App) ServiceStartup(ctx context.Context, _ wails.ServiceOptions) error 
 // ServiceShutdown se ejecuta al cerrar la app: detiene los tuneles
 // activos para no dejar procesos "aws ssm start-session" huerfanos.
 func (a *App) ServiceShutdown() error {
+	persistMainWindowState()
 	a.tunnelService.StopAll()
 	close(trayDone)
 	return nil
