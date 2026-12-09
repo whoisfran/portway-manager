@@ -15,25 +15,42 @@ import (
 // la variante de 44px para que se vea nitida en pantallas HiDPI; el
 // panel la escala al tamano que necesite.
 var (
-	//go:embed build/tray/linux/tray-black-44.png
-	trayIconBlack []byte
-	//go:embed build/tray/linux/tray-white-44.png
-	trayIconWhite []byte
-	//go:embed build/tray/linux/tray-brand-44.png
-	trayIconBrand []byte
+	//go:embed build/tray/linux/tray-idle-white-44.png
+	trayIconIdleWhite []byte
+	//go:embed build/tray/linux/tray-idle-black-44.png
+	trayIconIdleBlack []byte
+	//go:embed build/tray/linux/tray-connected-white-44.png
+	trayIconConnectedWhite []byte
+	//go:embed build/tray/linux/tray-connected-black-44.png
+	trayIconConnectedBlack []byte
+	//go:embed build/tray/linux/tray-retrying-white-44.png
+	trayIconRetryingWhite []byte
+	//go:embed build/tray/linux/tray-retrying-black-44.png
+	trayIconRetryingBlack []byte
+	//go:embed build/tray/linux/tray-error-white-44.png
+	trayIconErrorWhite []byte
+	//go:embed build/tray/linux/tray-error-black-44.png
+	trayIconErrorBlack []byte
 )
 
-// applyTrayIcon usa el glifo azul de la marca mientras haya tuneles
-// activos y, si no, el blanco o el negro segun el fondo del panel.
-func applyTrayIcon(active bool) {
-	switch {
-	case active:
-		setTrayIcon("brand", func() { systray.SetIcon(trayIconBrand) })
-	case trayPanelIsDark():
-		setTrayIcon("white", func() { systray.SetIcon(trayIconWhite) })
-	default:
-		setTrayIcon("black", func() { systray.SetIcon(trayIconBlack) })
+// trayIcons indexes the PNGs by state as [dark panel (white glyph),
+// light panel (black glyph)].
+var trayIcons = map[trayState][2][]byte{
+	trayStateIdle:      {trayIconIdleWhite, trayIconIdleBlack},
+	trayStateConnected: {trayIconConnectedWhite, trayIconConnectedBlack},
+	trayStateRetrying:  {trayIconRetryingWhite, trayIconRetryingBlack},
+	trayStateError:     {trayIconErrorWhite, trayIconErrorBlack},
+}
+
+// applyTrayIcon picks the icon for the aggregate state, in the variant
+// that contrasts with the panel background.
+func applyTrayIcon(state trayState) {
+	variant, key := 1, "black"
+	if trayPanelIsDark() {
+		variant, key = 0, "white"
 	}
+	icon := trayIcons[state][variant]
+	setTrayIcon(string(state)+"-"+key, func() { systray.SetIcon(icon) })
 }
 
 // trayPanelIsDark decide el fondo sobre el que se dibuja el icono. La

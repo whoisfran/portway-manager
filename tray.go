@@ -59,21 +59,54 @@ type trayMenu struct {
 
 var tray trayMenu
 
-// trayHasTunnels refleja si hay tuneles activos, para que el icono de
-// la bandeja (ver applyTrayIcon en trayicon_*.go) use el color de la
-// marca mientras haya conexiones y el blanco/negro del tema si no.
-// trayIconKey recuerda el icono ya aplicado para no recargarlo en cada
-// refresco.
-var (
-	trayHasTunnels atomic.Bool
-	trayIconMu     sync.Mutex
-	trayIconKey    string
+// trayState is the aggregate state of all tunnels shown by the tray icon
+// (see applyTrayIcon in trayicon_*.go).
+type trayState string
+
+const (
+	trayStateIdle      trayState = "idle"
+	trayStateConnected trayState = "connected"
+	trayStateRetrying  trayState = "retrying"
+	trayStateError     trayState = "error"
 )
 
-// refreshTrayIcon vuelve a elegir el icono de la bandeja; se llama al
-// cambiar los tuneles activos y al cambiar el tema del sistema.
+// aggregateTrayState applies the priority retrying > connected > idle.
+// Errors are not counted here: a failed tunnel is no longer in the
+// service list (fail removes it), so trayErrored is tracked separately
+// and persists until the user opens the window (see refreshTrayIcon).
+func aggregateTrayState(tunnels []*models.Tunnel) trayState {
+	state := trayStateIdle
+	for _, t := range tunnels {
+		switch t.Status {
+		case "reconnecting":
+			return trayStateRetrying
+		case "running":
+			state = trayStateConnected
+		}
+	}
+	return state
+}
+
+// trayIconKey remembers the applied icon so it is not reloaded on every
+// refresh.
+var (
+	trayCurrentState atomic.Value // trayState
+	trayErrored      atomic.Bool
+	trayIconMu       sync.Mutex
+	trayIconKey      string
+)
+
+// refreshTrayIcon re-picks the tray icon; called when active tunnels
+// change and when the system theme changes.
 func refreshTrayIcon() {
-	applyTrayIcon(trayHasTunnels.Load())
+	state, ok := trayCurrentState.Load().(trayState)
+	if !ok {
+		state = trayStateIdle
+	}
+	if trayErrored.Load() {
+		state = trayStateError
+	}
+	applyTrayIcon(state)
 }
 
 // setTrayIcon aplica un icono solo si es distinto del actual.
@@ -146,6 +179,9 @@ func showWindow(ctx context.Context) {
 		return
 	}
 	windowHidden.Store(false)
+	if trayErrored.Swap(false) {
+		refreshTrayIcon()
+	}
 	runtime.WindowShow(ctx)
 	runtime.WindowUnminimise(ctx)
 }
@@ -193,16 +229,17 @@ func watchMinimize(ctx context.Context) {
 // pidio.
 func watchTunnelStatus(ctx context.Context, app *App) {
 	runtime.EventsOn(ctx, "tunnel:status", func(optionalData ...interface{}) {
+		var tunnel *models.Tunnel
+		if len(optionalData) > 0 {
+			tunnel, _ = optionalData[0].(*models.Tunnel)
+		}
+		failedWhileHidden := tunnel != nil && tunnel.Status == "error" && windowHidden.Load()
+		if failedWhileHidden {
+			trayErrored.Store(true)
+		}
 		refreshTrayProfiles(app)
 
-		if len(optionalData) == 0 {
-			return
-		}
-		tunnel, ok := optionalData[0].(*models.Tunnel)
-		if !ok || tunnel.Status != "error" {
-			return
-		}
-		if !windowHidden.Load() {
+		if !failedWhileHidden {
 			return
 		}
 		notifyTunnelEnded(ctx, app, tunnel)
@@ -242,7 +279,7 @@ func refreshTrayProfiles(app *App) {
 		return tunnels[i].StartedAt.Before(tunnels[j].StartedAt)
 	})
 
-	trayHasTunnels.Store(len(tunnels) > 0)
+	trayCurrentState.Store(aggregateTrayState(tunnels))
 	refreshTrayIcon()
 
 	if len(tunnels) == 0 {

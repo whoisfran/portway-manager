@@ -15,25 +15,42 @@ import (
 // diferencia de Linux/macOS que esperan PNG. "light"/"dark" se refiere
 // al fondo de la barra de tareas: glifo negro y blanco respectivamente.
 var (
-	//go:embed build/tray/windows/tray-light.ico
-	trayIconLight []byte
-	//go:embed build/tray/windows/tray-dark.ico
-	trayIconDark []byte
-	//go:embed build/tray/windows/tray-brand.ico
-	trayIconBrand []byte
+	//go:embed build/tray/windows/tray-idle-light.ico
+	trayIconIdleLight []byte
+	//go:embed build/tray/windows/tray-idle-dark.ico
+	trayIconIdleDark []byte
+	//go:embed build/tray/windows/tray-connected-light.ico
+	trayIconConnectedLight []byte
+	//go:embed build/tray/windows/tray-connected-dark.ico
+	trayIconConnectedDark []byte
+	//go:embed build/tray/windows/tray-retrying-light.ico
+	trayIconRetryingLight []byte
+	//go:embed build/tray/windows/tray-retrying-dark.ico
+	trayIconRetryingDark []byte
+	//go:embed build/tray/windows/tray-error-light.ico
+	trayIconErrorLight []byte
+	//go:embed build/tray/windows/tray-error-dark.ico
+	trayIconErrorDark []byte
 )
 
-// applyTrayIcon usa el glifo azul de la marca mientras haya tuneles
-// activos y, si no, el que contraste con la barra de tareas.
-func applyTrayIcon(active bool) {
-	switch {
-	case active:
-		setTrayIcon("brand", func() { systray.SetIcon(trayIconBrand) })
-	case taskbarUsesLightTheme():
-		setTrayIcon("light", func() { systray.SetIcon(trayIconLight) })
-	default:
-		setTrayIcon("dark", func() { systray.SetIcon(trayIconDark) })
+// trayIcons indexes the ICOs by state as [light taskbar (black glyph),
+// dark taskbar (white glyph)].
+var trayIcons = map[trayState][2][]byte{
+	trayStateIdle:      {trayIconIdleLight, trayIconIdleDark},
+	trayStateConnected: {trayIconConnectedLight, trayIconConnectedDark},
+	trayStateRetrying:  {trayIconRetryingLight, trayIconRetryingDark},
+	trayStateError:     {trayIconErrorLight, trayIconErrorDark},
+}
+
+// applyTrayIcon picks the icon for the aggregate state, in the variant
+// that contrasts with the taskbar.
+func applyTrayIcon(state trayState) {
+	variant, key := 1, "dark"
+	if taskbarUsesLightTheme() {
+		variant, key = 0, "light"
 	}
+	icon := trayIcons[state][variant]
+	setTrayIcon(string(state)+"-"+key, func() { systray.SetIcon(icon) })
 }
 
 // taskbarUsesLightTheme lee el tema de la barra de tareas
