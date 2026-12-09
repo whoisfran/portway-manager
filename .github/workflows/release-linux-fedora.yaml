@@ -36,12 +36,18 @@ jobs:
         shell: bash
         run: |
           if [ "${{ github.event.release.tag_name }}" == "" ]; then
-            version=$(echo ${{ github.event.inputs.tag }} | sed -e 's/v//g')
-            echo "version=$version" >> "$GITHUB_OUTPUT"
+            version=$(echo ${{ github.event.inputs.tag }} | sed -e 's/^v//')
           else
-            version=$(echo ${{ github.event.release.tag_name }} | sed -e 's/v//g')
-            echo "version=$version" >> "$GITHUB_OUTPUT"
+            version=$(echo ${{ github.event.release.tag_name }} | sed -e 's/^v//')
           fi
+          numeric=${version%%[-+]*}
+          prerelease=""
+          case "$version" in
+            *-*) prerelease=$(echo "${version#*-}" | sed -e 's/[^A-Za-z0-9]/./g') ;;
+          esac
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "numeric=$numeric" >> "$GITHUB_OUTPUT"
+          echo "prerelease=$prerelease" >> "$GITHUB_OUTPUT"
 
       - name: Setup Go
         uses: actions/setup-go@v6
@@ -82,7 +88,10 @@ jobs:
         run: |
           cfg() { sed -n "s/^  $1: \"\(.*\)\"\(  *#.*\)\{0,1\}$/\1/p" build/config.yml | head -n 1; }
           content=$(cat build/linux/rpm/portway-manager.spec.template)
-          content=$(echo "$content" | sed -e "s/{{.Info.ProductVersion}}/${{ steps.normalise_version.outputs.version }}/g")
+          content=$(echo "$content" | sed -e "s/{{.Info.ProductVersion}}/${{ steps.normalise_version.outputs.numeric }}/g")
+          if [ -n "${{ steps.normalise_version.outputs.prerelease }}" ]; then
+            content=$(echo "$content" | sed -e "s/^Release:.*/Release:        0.${{ steps.normalise_version.outputs.prerelease }}%{?dist}/" -e "s/-1$/-0.${{ steps.normalise_version.outputs.prerelease }}/")
+          fi
           content=$(echo "$content" | sed -e "s/{{.Info.Comments}}/$(cfg comments)/g")
           content=$(echo "$content" | sed -e "s/{{.Author.Name}}/$(cfg companyName)/g")
           content=$(echo "$content" | sed -e "s/{{.libwebkit2gtk.PackageName}}/webkitgtk6.0/g")

@@ -43,12 +43,18 @@ jobs:
         shell: bash
         run: |
           if [ "${{ github.event.release.tag_name }}" == "" ]; then
-            version=$(echo ${{ github.event.inputs.tag }} | sed -e 's/v//g')
-            echo "version=$version" >> "$GITHUB_OUTPUT"
+            version=$(echo ${{ github.event.inputs.tag }} | sed -e 's/^v//')
           else
-            version=$(echo ${{ github.event.release.tag_name }} | sed -e 's/v//g')
-            echo "version=$version" >> "$GITHUB_OUTPUT"
+            version=$(echo ${{ github.event.release.tag_name }} | sed -e 's/^v//')
           fi
+          numeric=${version%%[-+]*}
+          prerelease=""
+          case "$version" in
+            *-*) prerelease=$(echo "${version#*-}" | sed -e 's/[^A-Za-z0-9]/./g') ;;
+          esac
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "numeric=$numeric" >> "$GITHUB_OUTPUT"
+          echo "prerelease=$prerelease" >> "$GITHUB_OUTPUT"
 
       - name: Setup Go
         uses: actions/setup-go@v6
@@ -85,7 +91,7 @@ jobs:
           which makensis && echo "makensis found" || echo "makensis NOT found"
           wails3 update build-assets -config build/config.yml -dir build \
           -name portway-manager -binaryname portway-manager \
-          -productversion "${{ steps.normalise_version.outputs.version }}"
+          -productversion "${{ steps.normalise_version.outputs.numeric }}"
           wails3 package GOOS=windows ARCH=${{ steps.normalise_platform_name.outputs.pname }} \
           EXTRA_LDFLAGS="-X main.version=v${{ steps.normalise_version.outputs.version }} -X main.githubRepo=${{ github.repository }}"
 
