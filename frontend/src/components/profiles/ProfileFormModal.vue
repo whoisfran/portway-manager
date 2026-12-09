@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { icons } from '@/constants/icons';
 import { destinationOf } from '@/composables/useDestination';
+import { useClipboard } from '@/composables/useClipboard';
 import { usePortAvailability } from '@/composables/usePortAvailability';
 import { useAwsEnvironmentStore } from '@/stores/awsEnvironment';
 import { useProfileUiStore } from '@/stores/profileUi';
@@ -15,6 +16,7 @@ const profilesStore = useProfilesStore();
 const profileUi = useProfileUiStore();
 const awsEnvironment = useAwsEnvironmentStore();
 const toast = useToast();
+const { copy } = useClipboard();
 
 function emptyProfile(): ConnectionProfile {
   return {
@@ -46,6 +48,15 @@ const useRemoteHost = ref(false);
 const saving = ref(false);
 const pickingKey = ref(false);
 const formError = ref<string | null>(null);
+
+const groupOptions = computed(() => {
+  const seen = new Map<string, string>();
+  for (const p of profilesStore.profiles) {
+    const g = p.group?.trim();
+    if (g && !seen.has(g.toLowerCase())) seen.set(g.toLowerCase(), g);
+  }
+  return [...seen.values()].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
+});
 
 const isEditing = computed(() => Boolean(props.profile?.id));
 
@@ -242,6 +253,9 @@ async function submit() {
     state.remoteHost = '';
   }
 
+  const typedGroup = state.group?.trim() ?? '';
+  state.group = groupOptions.value.find((g) => g.toLowerCase() === typedGroup.toLowerCase()) ?? typedGroup;
+
   saving.value = true;
   try {
     const saved = await profilesStore.save({ ...state });
@@ -258,10 +272,10 @@ async function submit() {
 
 <template>
   <UModal v-model:open="open" :title="isEditing ? 'Editar conexión' : 'Nueva conexión'" close
-    :ui="{ content: 'sm:max-w-230', body: 'p-0 sm:p-0' }">
+    :ui="{ content: 'w-[min(1240px,94vw)] max-w-none', body: 'p-0 sm:p-0' }">
     <template #body>
-      <div class="flex min-h-0">
-        <form class="flex min-w-0 flex-1 flex-col gap-3.5 px-5.5 py-4.5" @submit.prevent="submit">
+      <div class="grid max-h-[calc(100vh-160px)] min-h-0 grid-cols-1 overflow-y-auto min-[1100px]:grid-cols-[minmax(0,1fr)_clamp(340px,34%,480px)] min-[1100px]:overflow-hidden">
+        <form class="flex min-w-0 flex-col gap-3.5 px-5.5 py-4.5 min-[1100px]:overflow-y-auto" @submit.prevent="submit">
           <div role="radiogroup" aria-label="Tipo de conexión" class="grid grid-cols-2 gap-2.5">
             <button v-for="card in typeCards" :key="card.value" type="button" role="radio"
               :aria-checked="state.type === card.value"
@@ -278,7 +292,8 @@ async function submit() {
               <UInput v-model="state.label" placeholder="ej. DB producción" class="w-full" />
             </UFormField>
             <UFormField label="Grupo">
-              <UInput v-model="state.group" placeholder="Opcional" class="w-full" />
+              <UInputMenu v-model="state.group" mode="autocomplete" :items="groupOptions" placeholder="Opcional"
+                class="w-full" />
             </UFormField>
             <UFormField label="Entorno">
               <USelect v-model="environmentModel" :items="environmentOptions" class="w-full" />
@@ -387,7 +402,8 @@ async function submit() {
           <p v-if="formError" class="text-sm text-error">{{ formError }}</p>
         </form>
 
-        <aside class="flex w-72 shrink-0 flex-col gap-3.5 border-l border-muted bg-muted/40 p-5">
+        <aside
+          class="flex min-w-0 flex-col gap-3.5 border-t border-muted bg-muted/40 p-5 min-[1100px]:overflow-y-auto min-[1100px]:border-t-0 min-[1100px]:border-l">
           <span class="text-[0.8rem] font-semibold uppercase tracking-wider text-muted">Vista previa</span>
           <div class="divide-y divide-(--ui-border-muted) rounded-[10px] border border-default bg-elevated">
             <div class="flex items-center gap-2.5 px-3.5 py-3">
@@ -396,17 +412,21 @@ async function submit() {
             </div>
             <div class="flex items-center gap-2.5 px-3.5 py-3">
               <UIcon :name="icons.bridge" class="size-4 shrink-0 text-toned" />
-              <span class="break-all font-mono text-sm">{{ previewBridge }}</span>
+              <span class="min-w-0 [overflow-wrap:anywhere] font-mono text-sm">{{ previewBridge }}</span>
             </div>
             <div class="flex items-center gap-2.5 px-3.5 py-3">
               <UIcon :name="icons.destination" class="size-4 shrink-0 text-toned" />
-              <span class="break-all font-mono text-xs">{{ previewDestination }}</span>
+              <span class="min-w-0 [overflow-wrap:anywhere] font-mono text-xs">{{ previewDestination }}</span>
             </div>
           </div>
 
-          <span class="mt-1.5 text-[0.8rem] font-semibold uppercase tracking-wider text-muted">Comando equivalente</span>
+          <div class="mt-1.5 flex items-center justify-between">
+            <span class="text-[0.8rem] font-semibold uppercase tracking-wider text-muted">Comando equivalente</span>
+            <UButton :icon="icons.copy" color="neutral" variant="ghost" size="xs" aria-label="Copiar comando"
+              @click="copy(previewCommand, 'Comando')" />
+          </div>
           <pre
-            class="whitespace-pre-wrap break-all rounded-lg border border-muted bg-muted p-3 font-mono text-[0.8rem] leading-relaxed text-toned">{{ previewCommand }}</pre>
+            class="overflow-x-auto whitespace-pre rounded-lg border border-muted bg-muted p-3 font-mono text-[0.8rem] leading-relaxed text-toned">{{ previewCommand }}</pre>
           <span class="text-xs leading-normal text-muted">Útil para depurar o compartir la conexión con alguien sin la
             app.</span>
         </aside>
