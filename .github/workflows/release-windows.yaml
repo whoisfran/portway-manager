@@ -16,6 +16,7 @@ jobs:
     name: Release Windows App
     runs-on: windows-latest
     strategy:
+      fail-fast: false
       matrix:
         platform:
           - windows/amd64
@@ -92,7 +93,7 @@ jobs:
           wails3 update build-assets -config build/config.yml -dir build \
           -name portway-manager -binaryname portway-manager \
           -productversion "${{ steps.normalise_version.outputs.numeric }}"
-          wails3 package GOOS=windows ARCH=${{ steps.normalise_platform_name.outputs.pname }} \
+          wails3 package GOOS=windows GOARCH=${{ steps.normalise_platform_name.outputs.pname }} \
           EXTRA_LDFLAGS="-X main.version=v${{ steps.normalise_version.outputs.version }} -X main.githubRepo=${{ github.repository }}"
 
       - name: Rename installer
