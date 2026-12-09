@@ -106,11 +106,11 @@ function clearLogs() {
         <h2 class="truncate text-xl font-semibold">{{ profile.label }}</h2>
         <UBadge :label="typeLabel" color="neutral" variant="outline" size="sm" />
         <div class="flex-1" />
-        <UButton :icon="icons.edit" color="neutral" variant="ghost" aria-label="Editar"
+        <UButton :icon="icons.edit" color="neutral" variant="ghost" :ui="{ leadingIcon: 'size-5' }" aria-label="Editar"
           @click="profileUi.openEdit(profile)" />
-        <UButton :icon="icons.duplicate" color="neutral" variant="ghost" aria-label="Duplicar"
+        <UButton :icon="icons.duplicate" color="neutral" variant="ghost" :ui="{ leadingIcon: 'size-5' }" aria-label="Duplicar"
           @click="profileUi.openDuplicate(profile)" />
-        <UButton :icon="icons.delete" color="error" variant="ghost" aria-label="Eliminar"
+        <UButton :icon="icons.delete" color="error" variant="ghost" :ui="{ leadingIcon: 'size-5' }" aria-label="Eliminar"
           @click="confirmingDelete = true" />
       </div>
 
@@ -127,7 +127,7 @@ function clearLogs() {
         <div class="flex items-center gap-2.5 px-3 py-2">
           <span class="w-16 text-[0.8rem] font-semibold uppercase tracking-wider text-muted">Local</span>
           <span class="flex-1 font-mono text-sm text-primary">localhost:{{ profile.localPort }}</span>
-          <UButton :icon="icons.copy" color="neutral" variant="ghost" size="xs"
+          <UButton :icon="icons.copy" color="neutral" variant="ghost" size="sm" :ui="{ leadingIcon: 'size-4.5' }"
             aria-label="Copiar dirección local" @click="copy(`localhost:${profile.localPort}`, 'Dirección local')" />
         </div>
         <div class="flex items-center gap-2.5 px-3 py-2.5">
@@ -137,10 +137,10 @@ function clearLogs() {
         <div class="flex items-center gap-2.5 px-3 py-2">
           <span class="w-16 text-[0.8rem] font-semibold uppercase tracking-wider text-muted">Destino</span>
           <span class="min-w-0 flex-1 break-all font-mono text-sm">{{ shownDestination }}</span>
-          <UButton :icon="revealed ? icons.hide : icons.reveal" color="neutral" variant="ghost" size="xs"
+          <UButton :icon="revealed ? icons.hide : icons.reveal" color="neutral" variant="ghost" size="sm" :ui="{ leadingIcon: 'size-4.5' }"
             :aria-label="revealed ? 'Ocultar destino' : 'Ver destino completo'"
             :title="revealed ? 'Ocultar destino' : 'Ver destino completo'" @click="revealed = !revealed" />
-          <UButton :icon="icons.copy" color="neutral" variant="ghost" size="xs" aria-label="Copiar destino completo"
+          <UButton :icon="icons.copy" color="neutral" variant="ghost" size="sm" :ui="{ leadingIcon: 'size-4.5' }" aria-label="Copiar destino completo"
             title="Copiar destino completo" @click="copy(fullDestination, 'Destino')" />
         </div>
       </div>
@@ -162,7 +162,7 @@ function clearLogs() {
       <div class="flex items-center">
         <h3 class="text-sm font-semibold">Comentarios</h3>
         <div class="flex-1" />
-        <UButton :icon="icons.edit" color="neutral" variant="ghost" size="xs" aria-label="Editar comentarios"
+        <UButton :icon="icons.edit" color="neutral" variant="ghost" size="sm" :ui="{ leadingIcon: 'size-4.5' }" aria-label="Editar comentarios"
           @click="profileUi.openEdit(profile)" />
       </div>
       <p v-if="profile.comments" class="whitespace-pre-wrap rounded-lg border border-muted bg-elevated px-3 py-2.5 text-sm leading-normal text-toned">{{ profile.comments }}</p>
@@ -173,9 +173,9 @@ function clearLogs() {
       <div class="flex items-center">
         <h3 class="text-sm font-semibold">Logs</h3>
         <div class="flex-1" />
-        <UButton :icon="icons.copy" color="neutral" variant="ghost" size="xs" aria-label="Copiar logs"
+        <UButton :icon="icons.copy" color="neutral" variant="ghost" size="sm" :ui="{ leadingIcon: 'size-4.5' }" aria-label="Copiar logs"
           title="Copiar logs" :disabled="logLines.length === 0" @click="copy(logLines.join('\n'), 'Logs')" />
-        <UButton :icon="icons.delete" color="neutral" variant="ghost" size="xs" aria-label="Limpiar logs"
+        <UButton :icon="icons.delete" color="neutral" variant="ghost" size="sm" :ui="{ leadingIcon: 'size-4.5' }" aria-label="Limpiar logs"
           :disabled="logLines.length === 0" @click="clearLogs" />
       </div>
 

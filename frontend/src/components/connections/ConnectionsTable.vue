@@ -134,9 +134,9 @@ const statusOf = (profile: ConnectionProfile) => connectionStatus(profile, tunne
               </td>
               <td class="h-11 border-b border-muted px-2.5 text-right xl:h-12">
                 <UButton v-if="tunnelsStore.findFor(profile)" :icon="icons.stop" color="error" variant="ghost"
-                  size="sm" :loading="isBusy(profile)" :aria-label="`Detener ${profile.label}`"
+                  size="sm" :ui="{ leadingIcon: 'size-4.5' }" :loading="isBusy(profile)" :aria-label="`Detener ${profile.label}`"
                   @click.stop="stop(profile)" />
-                <UButton v-else :icon="icons.play" color="primary" variant="ghost" size="sm"
+                <UButton v-else :icon="icons.play" color="primary" variant="ghost" size="sm" :ui="{ leadingIcon: 'size-4.5' }"
                   :loading="isBusy(profile)" :aria-label="`Conectar ${profile.label}`" @click.stop="start(profile)" />
               </td>
             </tr>

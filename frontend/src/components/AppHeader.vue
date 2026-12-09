@@ -112,25 +112,25 @@ async function importProfiles() {
     <div class="flex-1" />
 
     <div class="app-region-no-drag flex items-center gap-1.5">
-      <UButton :icon="icons.import" color="neutral" variant="ghost" aria-label="Importar" :loading="importing"
+      <UButton :icon="icons.import" color="neutral" variant="ghost" class="size-9 justify-center text-toned hover:text-highlighted" :ui="{ leadingIcon: 'size-5' }" aria-label="Importar" :loading="importing"
         @click="importProfiles" />
-      <UButton :icon="icons.export" color="neutral" variant="ghost" aria-label="Exportar" :loading="exporting"
+      <UButton :icon="icons.export" color="neutral" variant="ghost" class="size-9 justify-center text-toned hover:text-highlighted" :ui="{ leadingIcon: 'size-5' }" aria-label="Exportar" :loading="exporting"
         @click="exportProfiles" />
       <UButton :icon="icons.add" label="Nueva" color="primary" class="mx-1 text-white" @click="profileUi.openCreate" />
       <span class="mx-1 h-5.5 w-px bg-(--ui-border)" />
-      <UButton :icon="icons.settings" color="neutral" variant="ghost" aria-label="Ajustes"
+      <UButton :icon="icons.settings" color="neutral" variant="ghost" class="size-9 justify-center text-toned hover:text-highlighted" :ui="{ leadingIcon: 'size-5' }" aria-label="Ajustes"
         @click="settingsOpen = true" />
     </div>
 
     <span class="mx-3 h-5.5 w-px bg-(--ui-border)" />
 
-    <div class="app-region-no-drag flex items-center gap-2">
-      <UButton :icon="icons.minimise" color="neutral" variant="ghost" aria-label="Minimizar" class="size-8 justify-center"
+    <div class="app-region-no-drag flex items-center gap-3">
+      <UButton :icon="icons.minimise" color="neutral" variant="ghost" class="size-9 justify-center text-toned hover:text-highlighted" :ui="{ leadingIcon: 'size-5' }" aria-label="Minimizar"
         @click="windowControlsApi.minimise()" />
-      <UButton :icon="isMaximised ? icons.restore : icons.maximise" color="neutral" variant="ghost"
-        :aria-label="isMaximised ? 'Restaurar' : 'Maximizar'" class="size-8 justify-center" @click="toggleMaximise" />
-      <UButton :icon="icons.close" color="neutral" variant="ghost" aria-label="Cerrar"
-        class="size-8 justify-center hover:bg-error/15 hover:text-error" @click="windowControlsApi.close()" />
+      <UButton :icon="isMaximised ? icons.restore : icons.maximise" color="neutral" variant="ghost" class="size-9 justify-center text-toned hover:text-highlighted" :ui="{ leadingIcon: 'size-5' }"
+        :aria-label="isMaximised ? 'Restaurar' : 'Maximizar'" @click="toggleMaximise" />
+      <UButton :icon="icons.close" color="neutral" variant="ghost" class="size-9 justify-center text-toned hover:bg-error/15! hover:text-error!" :ui="{ leadingIcon: 'size-5' }" aria-label="Cerrar"
+        @click="windowControlsApi.close()" />
     </div>
   </header>
 
