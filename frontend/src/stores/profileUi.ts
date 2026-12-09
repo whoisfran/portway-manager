@@ -4,6 +4,18 @@ import type { ConnectionProfile } from '@/types/domain';
 import { defineStore } from 'pinia';
 import { computed, ref, watch } from 'vue';
 
+const COLLAPSED_KEY = 'portway-collapsed-groups';
+
+function readCollapsedGroups(): Record<string, boolean> {
+	try {
+		const parsed: unknown = JSON.parse(localStorage.getItem(COLLAPSED_KEY) ?? '{}');
+		if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+		return Object.fromEntries(Object.entries(parsed).filter(([, v]) => v === true));
+	} catch {
+		return {};
+	}
+}
+
 /**
  * Estado de interfaz del feature de perfiles: cual esta seleccionado
  * (vista maestro-detalle) y que modal esta abierto (crear/editar/
@@ -23,8 +35,9 @@ export const useProfileUiStore = defineStore('profileUi', () => {
 
 	const search = ref('');
 	const activeOnly = ref(false);
-	// Solo de sesion; la clave es el nombre del grupo ('' = "Sin grupo").
-	const collapsedGroups = ref<Record<string, boolean>>({});
+	// Persistido en localStorage; la clave es el nombre del grupo ('' = "Sin grupo").
+	const collapsedGroups = ref<Record<string, boolean>>(readCollapsedGroups());
+	watch(collapsedGroups, (v) => localStorage.setItem(COLLAPSED_KEY, JSON.stringify(v)));
 
 	function toggleGroup(name: string) {
 		collapsedGroups.value = { ...collapsedGroups.value, [name]: !collapsedGroups.value[name] };
