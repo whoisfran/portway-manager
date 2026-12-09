@@ -93,12 +93,10 @@ export function GetVersion(): $CancellablePromise<string> {
 
 /**
  * HideToTray oculta la ventana principal en la bandeja del sistema en
- * vez de minimizarla de verdad: el proceso sigue corriendo (los
- * tuneles activos no se interrumpen) y la ventana se recupera dando
- * clic en el icono de la bandeja o en "Abrir" de su menu (ver tray.go).
- * La usa el boton de minimizar del header propio (ver AppHeader.vue),
- * ya que al no haber marco nativo (Frameless) minimizar de verdad no
- * tendria forma de deshacerse sin un header visible.
+ * vez de cerrarla: el proceso sigue corriendo (los tuneles activos no
+ * se interrumpen) y la ventana se recupera dando clic en el icono de
+ * la bandeja o en "Abrir" de su menu (ver tray.go). La usa el boton
+ * de cerrar del header propio (ver AppHeader.vue).
  */
 export function HideToTray(): $CancellablePromise<void> {
     return $Call.ByID(2285725636);
