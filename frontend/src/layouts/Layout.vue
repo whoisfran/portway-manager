@@ -1,15 +1,15 @@
 <script setup lang="ts">
-import MainToolbar from '@/components/MainToolbar.vue';
-import TitleBar from '@/components/TitleBar.vue';
+import AppHeader from '@/components/AppHeader.vue';
+import StatusBar from '@/components/StatusBar.vue';
 import TunnelNotifier from '@/components/tunnels/TunnelNotifier.vue';
 import UpdateNotifier from '@/components/UpdateNotifier.vue';
 </script>
 
 <template>
   <div class="flex h-full flex-col overflow-hidden bg-default text-default">
-    <TitleBar />
-    <MainToolbar />
+    <AppHeader />
     <slot />
+    <StatusBar />
   </div>
 
   <TunnelNotifier />

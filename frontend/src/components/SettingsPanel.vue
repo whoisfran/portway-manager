@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { icons } from '@/constants/icons';
 import { appApi } from '@/api/app';
 import type { ThemeMode } from '@/stores/theme';
 import { useThemeStore } from '@/stores/theme';
@@ -9,9 +10,9 @@ const open = defineModel<boolean>('open', { default: false });
 const themeStore = useThemeStore();
 
 const themeOptions: { label: string; icon: string; value: ThemeMode }[] = [
-  { label: 'Claro', icon: 'i-lucide-sun', value: 'light' },
-  { label: 'Oscuro', icon: 'i-lucide-moon', value: 'dark' },
-  { label: 'Sistema', icon: 'i-lucide-monitor', value: 'system' },
+  { label: 'Claro', icon: icons.themeLight, value: 'light' },
+  { label: 'Oscuro', icon: icons.themeDark, value: 'dark' },
+  { label: 'Sistema', icon: icons.themeSystem, value: 'system' },
 ];
 
 const version = ref('');

@@ -1,39 +1,32 @@
 <script setup lang="ts">
-// Version inline del logo (ver build/appicon.svg) para que se vea
-// nitido a tamanos chicos (la barra de titulo, etc.) sin depender de
-// un asset rasterizado.
 withDefaults(defineProps<{ size?: number }>(), { size: 24 });
 </script>
 
 <template>
-  <svg :width="size" :height="size" viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg">
+  <svg :width="size" :height="size" viewBox="0 0 24 24" role="img" aria-label="Portway" class="app-logo">
     <defs>
-      <linearGradient id="app-logo-bg" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0" stop-color="#4f8cf7" />
-        <stop offset="1" stop-color="#0f1a2b" />
-      </linearGradient>
-      <radialGradient id="app-logo-glow" cx="12" cy="14" r="7.5" gradientUnits="userSpaceOnUse">
-        <stop offset="0" stop-color="#8fb6ff" stop-opacity="0.55" />
-        <stop offset="1" stop-color="#4f8cf7" stop-opacity="0" />
-      </radialGradient>
+      <mask id="app-logo-notch">
+        <rect width="24" height="24" fill="#fff" />
+        <rect x="14.5" y="10" width="3" height="4" rx="1" fill="#000" />
+      </mask>
     </defs>
-
-    <rect width="1024" height="1024" rx="208" fill="url(#app-logo-bg)" />
-
-    <g transform="translate(176 176) scale(28)">
-      <path d="M7 21.5V12A5 5 0 0 1 17 12V21.5Z" fill="url(#app-logo-glow)" />
-      <path
-        d="M2.5 20V12A9.5 9.5 0 0 1 21.5 12V20A1.5 1.5 0 0 1 20 21.5H18.5A1.5 1.5 0 0 1 17 20V12A5 5 0 0 0 7 12V20A1.5 1.5 0 0 1 5.5 21.5H4A1.5 1.5 0 0 1 2.5 20Z"
-        fill="#f4f7fb"
-      />
-      <path
-        d="M10 12.6L13.8 16L10 19.4"
-        fill="none"
-        stroke="#f4f7fb"
-        stroke-width="2.6"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-      />
-    </g>
+    <rect x="1" y="6.5" width="9" height="11" rx="2.6" class="app-logo-plug" />
+    <rect x="9" y="10" width="4.2" height="4" rx="1" class="app-logo-plug" />
+    <rect x="15" y="4.5" width="8" height="15" rx="2.6" class="app-logo-socket" mask="url(#app-logo-notch)" />
   </svg>
 </template>
+
+<style scoped>
+.app-logo-plug {
+  fill: var(--color-portway-700);
+}
+.app-logo-socket {
+  fill: #9c90f5;
+}
+:global(.dark) .app-logo-plug {
+  fill: var(--color-portway-500);
+}
+:global(.dark) .app-logo-socket {
+  fill: #b4abff;
+}
+</style>

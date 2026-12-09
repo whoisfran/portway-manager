@@ -11,21 +11,20 @@ export {}
 /* prettier-ignore */
 declare module 'vue' {
   export interface GlobalComponents {
+    AppHeader: typeof import('./src/components/AppHeader.vue')['default']
     AppLogo: typeof import('./src/components/AppLogo.vue')['default']
     CircularProgress: typeof import('./src/components/CircularProgress.vue')['default']
     ConfirmModal: typeof import('./src/components/shared/ConfirmModal.vue')['default']
     ConnectionDetailPanel: typeof import('./src/components/connections/ConnectionDetailPanel.vue')['default']
-    ConnectionListItem: typeof import('./src/components/connections/ConnectionListItem.vue')['default']
-    ConnectionsSidebar: typeof import('./src/components/connections/ConnectionsSidebar.vue')['default']
+    ConnectionsTable: typeof import('./src/components/connections/ConnectionsTable.vue')['default']
     ConnectionsWorkspace: typeof import('./src/components/connections/ConnectionsWorkspace.vue')['default']
-    MainToolbar: typeof import('./src/components/MainToolbar.vue')['default']
-    PrerequisitesFooter: typeof import('./src/components/PrerequisitesFooter.vue')['default']
+    EnvBadge: typeof import('./src/components/connections/EnvBadge.vue')['default']
     ProfileFormModal: typeof import('./src/components/profiles/ProfileFormModal.vue')['default']
     RouterLink: typeof import('vue-router')['RouterLink']
     RouterView: typeof import('vue-router')['RouterView']
     SettingsPanel: typeof import('./src/components/SettingsPanel.vue')['default']
     StatusBadge: typeof import('./src/components/shared/StatusBadge.vue')['default']
-    TitleBar: typeof import('./src/components/TitleBar.vue')['default']
+    StatusBar: typeof import('./src/components/StatusBar.vue')['default']
     TunnelNotifier: typeof import('./src/components/tunnels/TunnelNotifier.vue')['default']
     UApp: typeof import('./node_modules/@nuxt/ui/dist/runtime/components/App.vue')['default']
     UBadge: typeof import('./node_modules/@nuxt/ui/dist/runtime/components/Badge.vue')['default']
@@ -39,5 +38,6 @@ declare module 'vue' {
     USelect: typeof import('./node_modules/@nuxt/ui/dist/runtime/components/Select.vue')['default']
     USwitch: typeof import('./node_modules/@nuxt/ui/dist/runtime/components/Switch.vue')['default']
     UTabs: typeof import('./node_modules/@nuxt/ui/dist/runtime/components/Tabs.vue')['default']
+    UTextarea: typeof import('./node_modules/@nuxt/ui/dist/runtime/components/Textarea.vue')['default']
   }
 }

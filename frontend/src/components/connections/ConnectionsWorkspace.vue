@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import ConnectionDetailPanel from '@/components/connections/ConnectionDetailPanel.vue';
-import ConnectionsSidebar from '@/components/connections/ConnectionsSidebar.vue';
+import ConnectionsTable from '@/components/connections/ConnectionsTable.vue';
 import { useProfilesStore } from '@/stores/profiles';
 import { useTunnelsStore } from '@/stores/tunnels';
 import { onMounted } from 'vue';
@@ -17,7 +17,7 @@ onMounted(() => {
 
 <template>
   <div class="flex min-h-0 flex-1 overflow-hidden">
-    <ConnectionsSidebar />
+    <ConnectionsTable />
     <ConnectionDetailPanel />
   </div>
 </template>

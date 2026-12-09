@@ -21,6 +21,15 @@ export const useProfileUiStore = defineStore('profileUi', () => {
 	const formOpen = ref(false);
 	const editingProfile = ref<ConnectionProfile | null>(null);
 
+	const search = ref('');
+	const activeOnly = ref(false);
+	// Solo de sesion; la clave es el nombre del grupo ('' = "Sin grupo").
+	const collapsedGroups = ref<Record<string, boolean>>({});
+
+	function toggleGroup(name: string) {
+		collapsedGroups.value = { ...collapsedGroups.value, [name]: !collapsedGroups.value[name] };
+	}
+
 	const selectedProfile = computed(
 		() => profilesStore.profiles.find((p) => p.id === selectedProfileId.value) ?? null,
 	);
@@ -71,6 +80,10 @@ export const useProfileUiStore = defineStore('profileUi', () => {
 		selectedProfile,
 		formOpen,
 		editingProfile,
+		search,
+		activeOnly,
+		collapsedGroups,
+		toggleGroup,
 		selectProfile,
 		openCreate,
 		openEdit,

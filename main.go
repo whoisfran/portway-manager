@@ -93,15 +93,13 @@ func main() {
 	trayStart()
 
 	err = wails.Run(&options.App{
-		Title:  "Portway Manager",
-		Width:  1000,
-		Height: 680,
-		// La app esta pensada como un widget de escritorio pequeno, no
-		// una ventana de pantalla completa: tamano fijo en vez de
-		// libremente redimensionable.
-		DisableResize: true,
+		Title:     "Portway Manager",
+		Width:     1280,
+		Height:    800,
+		MinWidth:  960,
+		MinHeight: 600,
 		// Sin marco nativo: la barra de titulo (icono, titulo, minimizar/
-		// maximizar/cerrar) la dibuja el frontend (ver TitleBar.vue). Esto
+		// maximizar/cerrar) la dibuja el frontend (ver AppHeader.vue). Esto
 		// tambien vuelve innecesario el theming nativo de Windows/GTK que
 		// se ajustaba antes (ya no hay barra de titulo nativa que colorear).
 		Frameless: true,

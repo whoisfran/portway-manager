@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { icons } from '@/constants/icons';
 import { connectionStatus } from '@/composables/useConnectionStatus';
 import type { ConnectionProfile, Tunnel } from '@/types/domain';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
@@ -39,7 +40,7 @@ const elapsed = computed(() => {
   <div class="flex items-center gap-2">
     <UBadge :color="status.color" variant="subtle" size="sm">{{ status.label }}</UBadge>
     <span v-if="elapsed" class="flex items-center gap-1 font-mono-data text-xs text-muted">
-      <UIcon name="i-lucide-clock" class="size-3.5" />
+      <UIcon :name="icons.time" class="size-3.5" />
       {{ elapsed }}
     </span>
   </div>

@@ -29,6 +29,10 @@ export type ConnectionProfile = {
 	type: string;
 	/** Nombre libre para agrupar perfiles en la lista (p.ej. "Producción"); puramente organizativo. */
 	group?: string;
+	/** 'prod' | 'dev' en la practica (vacio/ausente = sin entorno); string abierto por la misma razon que `type`. */
+	environment?: string;
+	/** Notas libres del usuario sobre la conexion. */
+	comments?: string;
 	localPort: number;
 	remotePort: number;
 	/** Si va vacio, el tunel apunta directo al target (la instancia en SSM, o "localhost" visto desde el servidor SSH). */
