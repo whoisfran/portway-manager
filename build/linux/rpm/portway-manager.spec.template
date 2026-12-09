@@ -15,16 +15,23 @@ BuildArch:      x86_64
 %install
 mkdir -p %{buildroot}%{_bindir}
 mkdir -p %{buildroot}%{_datadir}/applications
-mkdir -p %{buildroot}%{_datadir}/icons/hicolor/512x512/apps
+for s in 48 64 128 256 512; do
+    mkdir -p %{buildroot}%{_datadir}/icons/hicolor/${s}x${s}/apps
+done
+mkdir -p %{buildroot}%{_datadir}/icons/hicolor/scalable/apps
 
 install -m 0755 %{_sourcedir}/portway-manager %{buildroot}%{_bindir}/portway-manager
-install -m 0644 %{_sourcedir}/portway-manager.desktop %{buildroot}%{_datadir}/applications/portway-manager.desktop
-install -m 0644 %{_sourcedir}/portway-manager.png %{buildroot}%{_datadir}/icons/hicolor/512x512/apps/portway-manager.png
+install -m 0644 %{_sourcedir}/io.github.whoisfran.PortwayManager.desktop %{buildroot}%{_datadir}/applications/io.github.whoisfran.PortwayManager.desktop
+for s in 48 64 128 256 512; do
+    install -m 0644 %{_sourcedir}/portway-manager-${s}.png %{buildroot}%{_datadir}/icons/hicolor/${s}x${s}/apps/portway-manager.png
+done
+install -m 0644 %{_sourcedir}/portway-manager.svg %{buildroot}%{_datadir}/icons/hicolor/scalable/apps/portway-manager.svg
 
 %files
 %{_bindir}/portway-manager
-%{_datadir}/applications/portway-manager.desktop
-%{_datadir}/icons/hicolor/512x512/apps/portway-manager.png
+%{_datadir}/applications/io.github.whoisfran.PortwayManager.desktop
+%{_datadir}/icons/hicolor/*/apps/portway-manager.png
+%{_datadir}/icons/hicolor/scalable/apps/portway-manager.svg
 
 %post
 update-desktop-database &> /dev/null || :

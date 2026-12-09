@@ -48,13 +48,14 @@ RPM para Fedora se arma a mano, orquestado por
   `build/config.yml`) y los guarda como `linux/rpm/portway-manager.spec`
   antes de correr `rpmbuild`. Ese `.spec` generado no se versiona (se
   regenera en cada build).
-- `linux/portway-manager_0.0.0_amd64/usr/share/applications/portway-manager.desktop` -
+- `linux/portway-manager_0.0.0_amd64/usr/share/applications/io.github.whoisfran.PortwayManager.desktop` -
   Plantilla del `.desktop` (mismo mecanismo de tokens). El nombre de la
   carpeta padre (`portway-manager_0.0.0_amd64`) es solo la convencion de
   layout FHS que usa el workflow para ubicar el icono; no significa que
   exista una version "0.0.0" real.
-- `linux/portway-manager_0.0.0_amd64/usr/share/icons/hicolor/512x512/apps/portway-manager.png` -
-  Icono en 512x512, generado desde `appicon.svg`.
+- `linux/portway-manager_0.0.0_amd64/usr/share/icons/hicolor/<N>x<N>/apps/portway-manager.png` -
+  Iconos en 48, 64, 128, 256 y 512, generados desde `appicon.svg`; junto a
+  `hicolor/scalable/apps/portway-manager.svg` (copia de `appicon.svg`).
 
 Para probar el empaquetado en un Fedora real (fuera de CI):
 
@@ -76,6 +77,9 @@ for s in 16 32 48 64 128 256; do
 done
 convert /tmp/icon_{16,32,48,64,128,256}.png build/windows/icon.ico
 
-convert -background none -density 384 build/appicon.svg -resize 512x512 \
-  build/linux/portway-manager_0.0.0_amd64/usr/share/icons/hicolor/512x512/apps/portway-manager.png
+for s in 48 64 128 256 512; do
+  convert -background none -density $((s*3)) build/appicon.svg -resize ${s}x${s} \
+    build/linux/portway-manager_0.0.0_amd64/usr/share/icons/hicolor/${s}x${s}/apps/portway-manager.png
+done
+cp build/appicon.svg build/linux/portway-manager_0.0.0_amd64/usr/share/icons/hicolor/scalable/apps/portway-manager.svg
 ```

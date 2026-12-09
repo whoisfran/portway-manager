@@ -6,4 +6,4 @@ Exec=/usr/local/bin/portway-manager
 Icon=portway-manager
 Terminal=false
 Categories=Network;Utility;
-StartupWMClass=portway-manager
+StartupWMClass=io.github.whoisfran.PortwayManager

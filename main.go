@@ -100,9 +100,9 @@ func main() {
 			},
 		},
 		Linux: wails.LinuxOptions{
-			// Agrupa la ventana con portway-manager.desktop
-			// (StartupWMClass) en vez del app id por defecto "org.wails.*".
-			ProgramName: "portway-manager",
+			// Debe coincidir con el nombre del .desktop y StartupWMClass; el
+			// ProgramName (app_id de Wayland / WM_CLASS) hereda este valor.
+			ApplicationID: "io.github.whoisfran.PortwayManager",
 		},
 	})
 

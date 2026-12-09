@@ -45,11 +45,11 @@ spec=$(echo "$spec" | sed -e "s/{{.libwebkit2gtk.PackageName}}/webkitgtk6.0/g")
 spec=$(echo "$spec" | sed -e "s/{{.ChangelogDate}}/$(LC_ALL=C date -u +'%a %b %d %Y')/g")
 echo "$spec" >build/linux/rpm/portway-manager.spec
 
-desktop=$(cat "build/linux/portway-manager_0.0.0_amd64/usr/share/applications/portway-manager.desktop")
+desktop=$(cat "build/linux/portway-manager_0.0.0_amd64/usr/share/applications/io.github.whoisfran.PortwayManager.desktop")
 desktop=$(echo "$desktop" | sed -e "s/{{.Info.ProductName}}/$(cfg productName)/g")
 desktop=$(echo "$desktop" | sed -e "s/{{.Info.Comments}}/$(cfg comments)/g")
 desktop=$(echo "$desktop" | sed -e "s#/usr/local/bin/portway-manager#/usr/bin/portway-manager#g")
-echo "$desktop" >build/linux/portway-manager.desktop
+echo "$desktop" >build/linux/io.github.whoisfran.PortwayManager.desktop
 
 echo "==> Empaquetando el RPM"
 topdir="$ROOT_DIR/build/linux/rpmbuild"
@@ -57,8 +57,12 @@ rm -rf "$topdir"
 mkdir -p "$topdir"/{BUILD,RPMS,SOURCES,SPECS,SRPMS}
 
 install -m 0755 bin/portway-manager "$topdir/SOURCES/portway-manager"
-install -m 0644 "build/linux/portway-manager_0.0.0_amd64/usr/share/icons/hicolor/512x512/apps/portway-manager.png" "$topdir/SOURCES/portway-manager.png"
-install -m 0644 build/linux/portway-manager.desktop "$topdir/SOURCES/portway-manager.desktop"
+icons=build/linux/portway-manager_0.0.0_amd64/usr/share/icons/hicolor
+for s in 48 64 128 256 512; do
+  install -m 0644 "$icons/${s}x${s}/apps/portway-manager.png" "$topdir/SOURCES/portway-manager-${s}.png"
+done
+install -m 0644 "$icons/scalable/apps/portway-manager.svg" "$topdir/SOURCES/portway-manager.svg"
+install -m 0644 build/linux/io.github.whoisfran.PortwayManager.desktop "$topdir/SOURCES/io.github.whoisfran.PortwayManager.desktop"
 cp build/linux/rpm/portway-manager.spec "$topdir/SPECS/portway-manager.spec"
 
 rpmbuild --define "_topdir $topdir" -bb "$topdir/SPECS/portway-manager.spec"
