@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { icons } from '@/constants/icons';
-import { destinationOf } from '@/composables/useDestination';
+import { destinationOf, maskDestination } from '@/composables/useDestination';
 import { useClipboard } from '@/composables/useClipboard';
 import { usePortAvailability } from '@/composables/usePortAvailability';
 import { useAwsEnvironmentStore } from '@/stores/awsEnvironment';
@@ -48,6 +48,7 @@ const useRemoteHost = ref(false);
 const saving = ref(false);
 const pickingKey = ref(false);
 const formError = ref<string | null>(null);
+const revealed = ref(false);
 
 const groupOptions = computed(() => {
   const seen = new Map<string, string>();
@@ -108,9 +109,12 @@ const previewBridge = computed(() => {
   }
   return state.instanceId || '—';
 });
-const previewDestination = computed(() =>
-  destinationOf({ ...state, remoteHost: effectiveRemoteHost.value }),
-);
+const maskedRemoteHost = computed(() => `${effectiveRemoteHost.value.slice(0, 12)}***`);
+const hideRemoteHost = computed(() => !revealed.value && Boolean(effectiveRemoteHost.value));
+const previewDestination = computed(() => {
+  const profile = { ...state, remoteHost: effectiveRemoteHost.value };
+  return hideRemoteHost.value ? maskDestination(profile) : destinationOf(profile);
+});
 const previewCommand = computed(() => {
   if (state.type === 'ssh') {
     const target = effectiveRemoteHost.value || 'localhost';
@@ -126,6 +130,10 @@ const previewCommand = computed(() => {
   const params = `${remote ? `host=${remote},` : ''}portNumber=${state.remotePort},localPortNumber=${state.localPort}`;
   return ['aws ssm start-session', `--target ${state.instanceId || '<instance-id>'}`, `--document-name ${document}`, `--parameters ${params}`, ...flags].join(' \\\n  ');
 });
+
+const displayedCommand = computed(() =>
+  hideRemoteHost.value ? previewCommand.value.replaceAll(effectiveRemoteHost.value, maskedRemoteHost.value) : previewCommand.value,
+);
 
 const remoteHostToggleLabel = computed(() =>
   state.type === 'ssh'
@@ -148,6 +156,7 @@ watch(
     Object.assign(state, emptyProfile(), props.profile ? { ...props.profile } : {});
     useRemoteHost.value = Boolean(props.profile?.remoteHost);
     formError.value = null;
+    revealed.value = false;
 
     if (awsEnvironment.profiles.length === 0) awsEnvironment.loadProfiles();
     if (awsEnvironment.regions.length === 0) awsEnvironment.loadRegions();
@@ -274,7 +283,7 @@ async function submit() {
   <UModal v-model:open="open" :title="isEditing ? 'Editar conexión' : 'Nueva conexión'" close
     :ui="{ content: 'w-[min(1240px,94vw)] max-w-none', body: 'p-0 sm:p-0' }">
     <template #body>
-      <div class="grid max-h-[calc(100vh-160px)] min-h-0 grid-cols-1 overflow-y-auto min-[1100px]:grid-cols-[minmax(0,1fr)_clamp(340px,34%,480px)] min-[1100px]:overflow-hidden">
+      <div class="grid max-h-[calc(100vh-160px)] min-h-0 grid-cols-1 overflow-y-auto min-[1100px]:grid-cols-[minmax(0,1fr)_clamp(340px,34%,480px)] min-[1100px]:grid-rows-[minmax(0,1fr)] min-[1100px]:overflow-hidden">
         <form class="flex min-w-0 flex-col gap-3.5 px-5.5 py-4.5 min-[1100px]:overflow-y-auto" @submit.prevent="submit">
           <div role="radiogroup" aria-label="Tipo de conexión" class="grid grid-cols-2 gap-2.5">
             <button v-for="card in typeCards" :key="card.value" type="button" role="radio"
@@ -335,7 +344,8 @@ async function submit() {
 
             <div class="grid grid-cols-2 gap-3.5">
               <UFormField label="Puerto SSH">
-                <UInputNumber v-model="state.port" :min="1" :max="65535" class="w-full" />
+                <UInputNumber v-model="state.port" :min="1" :max="65535" :increment="false" :decrement="false"
+                  :format-options="{ useGrouping: false }" :ui="{ base: 'text-left' }" class="w-full" />
               </UFormField>
               <UFormField label="Usuario" required>
                 <UInput v-model="state.user" placeholder="ej. ec2-user" class="w-full" />
@@ -373,7 +383,8 @@ async function submit() {
           <p class="text-[0.8rem] font-semibold uppercase tracking-wider text-muted">Puertos y destino</p>
           <div class="grid grid-cols-2 gap-3.5">
             <UFormField label="Puerto local" required>
-              <UInputNumber v-model="state.localPort" :min="1" :max="65535" class="w-full" />
+              <UInputNumber v-model="state.localPort" :min="1" :max="65535" :increment="false" :decrement="false"
+                :format-options="{ useGrouping: false }" :ui="{ base: 'text-left' }" class="w-full" />
               <p v-if="checkingPort" class="mt-1 text-xs text-muted">Comprobando puerto…</p>
               <p v-else-if="portStatus?.available" class="mt-1 flex items-center gap-1 text-xs text-green-600 dark:text-green-400">
                 <UIcon :name="icons.check" class="size-3.5" />Libre
@@ -386,13 +397,21 @@ async function submit() {
               </p>
             </UFormField>
             <UFormField label="Puerto remoto" required>
-              <UInputNumber v-model="state.remotePort" :min="1" :max="65535" class="w-full" />
+              <UInputNumber v-model="state.remotePort" :min="1" :max="65535" :increment="false" :decrement="false"
+                :format-options="{ useGrouping: false }" :ui="{ base: 'text-left' }" class="w-full" />
             </UFormField>
           </div>
 
           <USwitch v-model="useRemoteHost" color="primary" :label="remoteHostToggleLabel" />
           <UFormField v-if="useRemoteHost" label="Host remoto">
-            <UInput v-model="state.remoteHost" placeholder="ej. mi-base.internal" class="w-full" />
+            <UInput v-model="state.remoteHost" :type="revealed ? 'text' : 'password'" autocomplete="off"
+              placeholder="ej. mi-base.internal" class="w-full" :ui="{ trailing: 'pe-1' }">
+              <template #trailing>
+                <UButton :icon="revealed ? icons.hide : icons.reveal" color="neutral" variant="link" size="sm"
+                  :aria-label="revealed ? 'Ocultar host remoto' : 'Mostrar host remoto'"
+                  :aria-pressed="revealed" @click="revealed = !revealed" />
+              </template>
+            </UInput>
           </UFormField>
 
           <UFormField label="Comentarios (opcional)">
@@ -426,7 +445,7 @@ async function submit() {
               @click="copy(previewCommand, 'Comando')" />
           </div>
           <pre
-            class="overflow-x-auto whitespace-pre rounded-lg border border-muted bg-muted p-3 font-mono text-[0.8rem] leading-relaxed text-toned">{{ previewCommand }}</pre>
+            class="overflow-x-auto whitespace-pre rounded-lg border border-muted bg-muted p-3 font-mono text-[0.8rem] leading-relaxed text-toned">{{ displayedCommand }}</pre>
           <span class="text-xs leading-normal text-muted">Útil para depurar o compartir la conexión con alguien sin la
             app.</span>
         </aside>
