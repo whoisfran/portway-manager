@@ -124,10 +124,10 @@ async function importProfiles() {
 
     <span class="mx-3 h-5.5 w-px bg-(--ui-border)" />
 
-    <div class="app-region-no-drag flex items-center gap-3">
-      <UButton :icon="isMaximised ? icons.restore : icons.maximise" color="neutral" variant="ghost" class="size-9 justify-center text-toned hover:text-highlighted" :ui="{ leadingIcon: 'size-5' }"
+    <div class="app-region-no-drag flex items-center gap-1">
+      <UButton :icon="isMaximised ? icons.restore : icons.maximise" color="neutral" variant="ghost" class="size-8 justify-center text-toned hover:text-highlighted" :ui="{ leadingIcon: 'size-4' }"
         :aria-label="isMaximised ? 'Restaurar' : 'Maximizar'" @click="toggleMaximise" />
-      <UButton :icon="icons.close" color="neutral" variant="ghost" class="size-9 justify-center text-toned hover:bg-error/15! hover:text-error!" :ui="{ leadingIcon: 'size-5' }" aria-label="Cerrar"
+      <UButton :icon="icons.close" color="neutral" variant="ghost" class="size-8 justify-center text-toned hover:bg-error/15! hover:text-error!" :ui="{ leadingIcon: 'size-4' }" aria-label="Cerrar"
         @click="windowControlsApi.close()" />
     </div>
   </header>
