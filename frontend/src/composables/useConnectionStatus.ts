@@ -2,6 +2,13 @@ import type { ConnectionProfile, Tunnel } from '@/types/domain';
 
 export type ConnectionStatusColor = 'success' | 'warning' | 'error' | 'neutral';
 
+export const STATUS_TEXT_CLASS: Record<ConnectionStatusColor, string> = {
+	success: 'text-success',
+	warning: 'text-warning',
+	error: 'text-error',
+	neutral: 'text-dimmed',
+};
+
 export type ConnectionStatus = {
 	color: ConnectionStatusColor;
 	label: string;
@@ -27,10 +34,13 @@ export function connectionStatus(profile: ConnectionProfile, activeTunnel: Tunne
 		return { color: 'error', label: 'Falló la conexión' };
 	}
 	if (activeTunnel?.status === 'reconnecting') {
-		return { color: 'warning', label: 'Reconectando…' };
+		return { color: 'warning', label: 'Reintentando' };
 	}
-	if (activeTunnel?.status === 'running' || activeTunnel?.status === 'starting') {
-		return { color: 'success', label: 'Listo' };
+	if (activeTunnel?.status === 'starting') {
+		return { color: 'success', label: 'Conectando…' };
+	}
+	if (activeTunnel?.status === 'running') {
+		return { color: 'success', label: 'Activo' };
 	}
 	if (profile.type === 'ssh') {
 		if (!profile.host || !profile.user) {

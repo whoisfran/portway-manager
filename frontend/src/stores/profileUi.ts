@@ -4,17 +4,9 @@ import type { ConnectionProfile } from '@/types/domain';
 import { defineStore } from 'pinia';
 import { computed, ref, watch } from 'vue';
 
-const COLLAPSED_KEY = 'portway-collapsed-groups';
-
-function readCollapsedGroups(): Record<string, boolean> {
-	try {
-		const parsed: unknown = JSON.parse(localStorage.getItem(COLLAPSED_KEY) ?? '{}');
-		if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
-		return Object.fromEntries(Object.entries(parsed).filter(([, v]) => v === true));
-	} catch {
-		return {};
-	}
-}
+/** 'group:' with an empty name is the "no group" view. */
+export type ConnectionsView = 'all' | 'env:prod' | 'env:dev' | `group:${string}`;
+export type StatusFilter = 'all' | 'active' | 'stopped';
 
 /**
  * Estado de interfaz del feature de perfiles: cual esta seleccionado
@@ -34,32 +26,46 @@ export const useProfileUiStore = defineStore('profileUi', () => {
 	const editingProfile = ref<ConnectionProfile | null>(null);
 
 	const search = ref('');
-	const activeOnly = ref(false);
-	// Persistido en localStorage; la clave es el nombre del grupo ('' = "Sin grupo").
-	const collapsedGroups = ref<Record<string, boolean>>(readCollapsedGroups());
-	watch(collapsedGroups, (v) => localStorage.setItem(COLLAPSED_KEY, JSON.stringify(v)));
+	const view = ref<ConnectionsView>('all');
+	const statusFilter = ref<StatusFilter>('all');
+	const deletingProfile = ref<ConnectionProfile | null>(null);
+	// Separate from deletingProfile: the modal closes before it emits "confirm".
+	const deleteOpen = ref(false);
 
-	function toggleGroup(name: string) {
-		collapsedGroups.value = { ...collapsedGroups.value, [name]: !collapsedGroups.value[name] };
-	}
+	watch(
+		() =>
+			view.value.startsWith('group:') &&
+			!profilesStore.profiles.some((p) => `group:${p.group?.trim() ?? ''}` === view.value),
+		(groupGone) => {
+			if (groupGone) view.value = 'all';
+		},
+	);
 
 	const selectedProfile = computed(
 		() => profilesStore.profiles.find((p) => p.id === selectedProfileId.value) ?? null,
 	);
 
-	// Si la seleccion actual deja de existir (se borro, o todavia no se
-	// ha cargado nada), cae al primer perfil disponible.
+	// Si el perfil seleccionado deja de existir se cierra el detalle.
 	watch(
 		() => profilesStore.profiles,
 		(list) => {
-			if (selectedProfileId.value && list.some((p) => p.id === selectedProfileId.value)) return;
-			selectedProfileId.value = list[0]?.id ?? null;
+			if (!list.some((p) => p.id === selectedProfileId.value)) selectedProfileId.value = null;
 		},
-		{ immediate: true },
 	);
 
-	function selectProfile(id: string) {
+	function selectProfile(id: string | null) {
 		selectedProfileId.value = id;
+	}
+
+	function resetFilters() {
+		view.value = 'all';
+		statusFilter.value = 'all';
+		search.value = '';
+	}
+
+	function askDelete(profile: ConnectionProfile) {
+		deletingProfile.value = profile;
+		deleteOpen.value = true;
 	}
 
 	// El runtime de Wails todavia no existe corriendo el frontend suelto (vite
@@ -94,9 +100,12 @@ export const useProfileUiStore = defineStore('profileUi', () => {
 		formOpen,
 		editingProfile,
 		search,
-		activeOnly,
-		collapsedGroups,
-		toggleGroup,
+		view,
+		statusFilter,
+		resetFilters,
+		deletingProfile,
+		deleteOpen,
+		askDelete,
 		selectProfile,
 		openCreate,
 		openEdit,

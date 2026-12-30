@@ -9,7 +9,7 @@ import { onMounted, ref } from 'vue';
 const open = defineModel<boolean>('open', { default: false });
 const themeStore = useThemeStore();
 
-const themeOptions: { label: string; icon: string; value: ThemeMode }[] = [
+const themeOptions: { label: string; icon: typeof icons.themeLight; value: ThemeMode }[] = [
   { label: 'Claro', icon: icons.themeLight, value: 'light' },
   { label: 'Oscuro', icon: icons.themeDark, value: 'dark' },
   { label: 'Sistema', icon: icons.themeSystem, value: 'system' },
@@ -59,26 +59,26 @@ async function checkForUpdates() {
     <template #body>
       <div class="flex items-center justify-between gap-4">
         <div>
-          <p class="text-sm font-medium">Tema</p>
-          <p class="text-xs text-muted">"Sistema" sigue el tema claro/oscuro de tu equipo.</p>
+          <p class="font-medium">Tema</p>
+          <p class="text-[13px] text-muted">"Sistema" sigue el tema claro/oscuro de tu equipo.</p>
         </div>
-        <UTabs :model-value="themeStore.mode" :items="themeOptions" :content="false" size="xs"
+        <UTabs :model-value="themeStore.mode" :items="themeOptions" :content="false" color="neutral" size="xs"
           @update:model-value="(value: string | number) => themeStore.setMode(value as ThemeMode)" />
       </div>
 
       <div v-if="settings" class="mt-4 flex flex-col gap-3 border-t border-default pt-4">
-        <p class="text-sm font-medium">Reconexión automática</p>
-        <p class="text-xs text-muted">
+        <p class="font-medium">Reconexión automática</p>
+        <p class="text-[13px] text-muted">
           Si un túnel se cae solo, reintenta abrirlo unas pocas veces antes de avisarte.
         </p>
 
         <div class="flex items-center justify-between gap-4">
-          <span class="text-sm">Conexiones SSM</span>
+          <span>Conexiones SSM</span>
           <USwitch :model-value="settings.autoReconnectSsm"
             @update:model-value="(value: boolean) => updateSetting('autoReconnectSsm', value)" />
         </div>
         <div class="flex items-center justify-between gap-4">
-          <span class="text-sm">Conexiones SSH</span>
+          <span>Conexiones SSH</span>
           <USwitch :model-value="settings.autoReconnectSsh"
             @update:model-value="(value: boolean) => updateSetting('autoReconnectSsh', value)" />
         </div>
@@ -86,24 +86,24 @@ async function checkForUpdates() {
 
       <div class="mt-4 flex items-center justify-between gap-4 border-t border-default pt-4">
         <div>
-          <p class="text-xs text-dimmed select-text">Portway Manager {{ version || '…' }}</p>
-          <p v-if="updateInfo" class="text-xs" :class="updateInfo.available ? 'text-primary' : 'text-dimmed'">
+          <p class="text-[13px] text-muted select-text">Portway Manager {{ version || '…' }}</p>
+          <p v-if="updateInfo" class="text-[13px]" :class="updateInfo.available ? 'text-link' : 'text-muted'">
             {{ updateInfo.available ? `Hay una versión nueva: ${updateInfo.latestVersion}` : 'Estás al día' }}
           </p>
         </div>
         <UButton
           v-if="updateInfo?.available"
           label="Ver en GitHub"
-          size="xs"
+          class="h-8"
           variant="soft"
           @click="appApi.openUpdateUrl(updateInfo.url)"
         />
         <UButton
           v-else
           label="Buscar actualizaciones"
-          size="xs"
+          class="h-8 shrink-0"
           color="neutral"
-          variant="ghost"
+          variant="outline"
           :loading="checkingUpdate"
           @click="checkForUpdates"
         />

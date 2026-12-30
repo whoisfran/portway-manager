@@ -3,7 +3,14 @@ import vue from '@vitejs/plugin-vue';
 import path from 'node:path';
 import { defineConfig } from 'vite';
 
-// https://vitejs.dev/config/
+const field = {
+	slots: { base: 'rounded-lg' },
+	variants: {
+		size: { md: { base: 'h-[38px] px-3' } },
+		variant: { outline: 'ring-default' },
+	},
+};
+
 export default defineConfig({
 	// 'localhost' can resolve to ::1 only, but the Wails v3 dev proxy dials tcp4 127.0.0.1.
 	server: { host: '127.0.0.1' },
@@ -15,51 +22,61 @@ export default defineConfig({
 					primary: 'portway',
 					neutral: 'zinc',
 				},
-				// Nuxt UI internal icons (Tabler); app icons live in src/constants/icons.ts.
-				icons: {
-					arrowDown: 'i-tabler-arrow-down',
-					arrowLeft: 'i-tabler-arrow-left',
-					arrowRight: 'i-tabler-arrow-right',
-					arrowUp: 'i-tabler-arrow-up',
-					caution: 'i-tabler-alert-triangle',
-					check: 'i-tabler-check',
-					chevronDoubleLeft: 'i-tabler-chevrons-left',
-					chevronDoubleRight: 'i-tabler-chevrons-right',
-					chevronDown: 'i-tabler-chevron-down',
-					chevronLeft: 'i-tabler-chevron-left',
-					chevronRight: 'i-tabler-chevron-right',
-					chevronUp: 'i-tabler-chevron-up',
-					close: 'i-tabler-x',
-					copy: 'i-tabler-copy',
-					copyCheck: 'i-tabler-check',
-					dark: 'i-tabler-moon',
-					drag: 'i-tabler-grip-vertical',
-					ellipsis: 'i-tabler-dots',
-					error: 'i-tabler-circle-x',
-					external: 'i-tabler-external-link',
-					eye: 'i-tabler-eye',
-					eyeOff: 'i-tabler-eye-off',
-					file: 'i-tabler-file',
-					folder: 'i-tabler-folder',
-					folderOpen: 'i-tabler-folder-open',
-					hash: 'i-tabler-hash',
-					info: 'i-tabler-info-circle',
-					light: 'i-tabler-sun',
-					loading: 'i-tabler-loader-2',
-					menu: 'i-tabler-menu-2',
-					minus: 'i-tabler-minus',
-					panelClose: 'i-tabler-layout-sidebar-left-collapse',
-					panelOpen: 'i-tabler-layout-sidebar-left-expand',
-					plus: 'i-tabler-plus',
-					reload: 'i-tabler-refresh',
-					search: 'i-tabler-search',
-					stop: 'i-tabler-player-stop',
-					star: 'i-tabler-star',
-					success: 'i-tabler-circle-check',
-					system: 'i-tabler-device-desktop',
-					tip: 'i-tabler-bulb',
-					upload: 'i-tabler-upload',
-					warning: 'i-tabler-alert-triangle',
+				button: {
+					slots: { base: 'rounded-lg' },
+					compoundVariants: [
+						{ color: 'neutral', variant: 'outline', class: 'ring-default bg-default dark:bg-elevated' },
+					],
+				},
+				input: field,
+				inputMenu: field,
+				inputNumber: {
+					slots: { base: 'rounded-lg' },
+					variants: { size: { md: 'h-[38px] px-3' }, variant: { outline: 'ring-default' } },
+				},
+				select: field,
+				textarea: {
+					slots: { base: 'rounded-lg' },
+					variants: { size: { md: { base: 'px-3 py-2' } }, variant: { outline: 'ring-default' } },
+				},
+				formField: {
+					slots: { label: 'text-[13px] text-toned' },
+					variants: {
+						required: { true: { label: 'after:ms-1' } },
+						orientation: { vertical: { container: 'mt-1.5' } },
+					},
+				},
+				switch: {
+					slots: { base: 'data-[state=unchecked]:bg-(--ui-text-muted)', thumb: 'bg-white', label: 'font-normal' },
+				},
+				tabs: {
+					slots: { list: 'h-[38px] gap-[3px] p-[3px] border border-default' },
+					variants: {
+						variant: { pill: { list: 'bg-default', indicator: 'shadow-none' } },
+						size: { xs: { trigger: 'text-[13px]' } },
+					},
+					compoundVariants: [
+						{ orientation: 'horizontal', variant: 'pill', class: { indicator: 'inset-y-[3px]' } },
+						{
+							color: 'neutral',
+							variant: 'pill',
+							class: { indicator: 'bg-accented', trigger: 'grow data-[state=active]:text-default' },
+						},
+					],
+				},
+				modal: {
+					slots: {
+						header: 'min-h-[54px] shrink-0 px-[22px] py-3 sm:px-[22px]',
+						title: 'text-[17px]',
+						description: 'text-toned',
+						body: 'p-[22px] sm:p-[22px]',
+						footer: 'h-[60px] shrink-0 px-[22px] py-0 sm:px-[22px]',
+						close: 'top-[11px] end-3.5',
+					},
+					variants: {
+						fullscreen: { false: { content: 'rounded-[14px] bg-default dark:bg-muted' } },
+						overlay: { true: { overlay: 'bg-black/60' } },
+					},
 				},
 				toast: {
 					slots: {
@@ -68,10 +85,7 @@ export default defineConfig({
 					},
 				},
 			},
-			icon: {
-				// The default scan skips .ts files, where src/constants/icons.ts lives.
-				clientBundle: { scan: { globInclude: ['src/**/*.{vue,ts}'] } },
-			},
+			icon: { clientBundle: false },
 			// El tema (claro/oscuro/sistema) lo maneja stores/theme.ts:
 			// desactivamos el plugin de color-mode de Nuxt UI (usa
 			// useDark() de VueUse por su cuenta) para no tener dos

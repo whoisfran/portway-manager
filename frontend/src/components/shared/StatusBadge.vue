@@ -38,7 +38,7 @@ const elapsed = computed(() => {
 
 <template>
   <div class="flex items-center gap-2">
-    <UBadge :color="status.color" variant="subtle" size="sm">{{ status.label }}</UBadge>
+    <UBadge :color="status.color" variant="subtle" size="md">{{ status.label }}</UBadge>
     <span v-if="elapsed" class="flex items-center gap-1 font-mono-data text-xs text-muted">
       <UIcon :name="icons.time" class="size-3.5" />
       {{ elapsed }}

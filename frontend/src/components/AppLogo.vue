@@ -18,15 +18,12 @@ withDefaults(defineProps<{ size?: number }>(), { size: 24 });
 
 <style scoped>
 .app-logo-plug {
-  fill: var(--color-portway-700);
+  fill: var(--ui-primary);
 }
 .app-logo-socket {
-  fill: #9c90f5;
-}
-:global(.dark) .app-logo-plug {
-  fill: var(--color-portway-500);
+  fill: var(--color-portway-400);
 }
 :global(.dark) .app-logo-socket {
-  fill: #b4abff;
+  fill: var(--color-portway-300);
 }
 </style>

@@ -3,9 +3,8 @@ defineProps<{ environment: string }>();
 </script>
 
 <template>
-  <span v-if="environment === 'prod' || environment === 'dev'" class="rounded px-1.5 text-[0.8rem] font-bold leading-4 tracking-wide" :class="environment === 'prod'
-    ? 'bg-red-500/15 text-red-600 dark:text-red-300'
-    : 'bg-primary/15 text-primary'">
-    {{ environment === 'prod' ? 'PROD' : 'DEV' }}
+  <span v-if="environment === 'prod' || environment === 'dev'" class="rounded-md px-2 py-0.5 text-[12px] font-semibold"
+    :class="environment === 'prod' ? 'bg-error/14 text-error' : 'bg-primary/14 text-link'">
+    {{ environment === 'prod' ? 'Prod' : 'Dev' }}
   </span>
 </template>
