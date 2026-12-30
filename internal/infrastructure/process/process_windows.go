@@ -3,10 +3,14 @@
 package process
 
 import (
+	"errors"
 	"os/exec"
 	"strconv"
 	"syscall"
 )
+
+// taskkillNotFound es el codigo de salida de taskkill cuando el PID ya no existe.
+const taskkillNotFound = 128
 
 func SetProcAttr(cmd *exec.Cmd) {
 	cmd.SysProcAttr = &syscall.SysProcAttr{
@@ -31,5 +35,10 @@ func KillProcessTree(cmd *exec.Cmd) error {
 		HideWindow:    true,
 		CreationFlags: 0x08000000,
 	}
-	return killCmd.Run()
+	err := killCmd.Run()
+	var exitErr *exec.ExitError
+	if errors.As(err, &exitErr) && exitErr.ExitCode() == taskkillNotFound {
+		return nil
+	}
+	return err
 }

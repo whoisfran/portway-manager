@@ -6,6 +6,7 @@
 package ssh
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -30,6 +31,9 @@ type session struct {
 	stderrW *io.PipeWriter
 	stderrR *io.PipeReader
 
+	ctx    context.Context
+	cancel context.CancelFunc
+
 	done      chan error
 	closeOnce sync.Once
 }
@@ -37,6 +41,7 @@ type session struct {
 func newSession(listener net.Listener, client *ssh.Client) *session {
 	stdoutR, stdoutW := io.Pipe()
 	stderrR, stderrW := io.Pipe()
+	ctx, cancel := context.WithCancel(context.Background())
 	return &session{
 		listener: listener,
 		client:   client,
@@ -44,6 +49,8 @@ func newSession(listener net.Listener, client *ssh.Client) *session {
 		stdoutW:  stdoutW,
 		stderrR:  stderrR,
 		stderrW:  stderrW,
+		ctx:      ctx,
+		cancel:   cancel,
 		done:     make(chan error, 1),
 	}
 }
@@ -52,10 +59,11 @@ func (s *session) Stdout() io.Reader { return s.stdoutR }
 func (s *session) Stderr() io.Reader { return s.stderrR }
 func (s *session) Wait() error       { return <-s.done }
 
-// Kill cierra el listener local y el cliente SSH, lo que desbloquea
-// acceptLoop y termina cualquier reenvio en curso.
+// Kill cierra el listener local, el cliente SSH y las conexiones locales
+// ya aceptadas, lo que desbloquea acceptLoop y cada reenvio en curso.
 func (s *session) Kill() error {
 	s.closeOnce.Do(func() {
+		s.cancel()
 		_ = s.listener.Close()
 		_ = s.client.Close()
 	})
@@ -85,6 +93,7 @@ func (s *session) acceptLoop(remoteAddr string) {
 }
 
 func (s *session) finish(acceptErr error) {
+	s.cancel()
 	_ = s.client.Close()
 
 	var result error
@@ -104,6 +113,9 @@ func (s *session) finish(acceptErr error) {
 // como hace "ssh -L".
 func (s *session) forward(local net.Conn, remoteAddr string) {
 	defer local.Close()
+	// Cerrar el cliente SSH no despierta la lectura de local: sin esto la
+	// app conectada al puerto se queda con un socket abierto tras Kill.
+	defer context.AfterFunc(s.ctx, func() { _ = local.Close() })()
 
 	remote, err := s.client.Dial("tcp", remoteAddr)
 	if err != nil {
