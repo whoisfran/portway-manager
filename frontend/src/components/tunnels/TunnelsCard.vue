@@ -16,7 +16,6 @@ const title = computed(() => {
   return total.value === 1 ? '1 túnel activo' : `${total.value} túneles activos`;
 });
 const summary = computed(() => {
-  if (total.value === 0) return 'Ninguno activo';
   return total.value === 1 ? '1 activo' : `${total.value} activos`;
 });
 const ssh = computed(() => tunnelsStore.activeTunnels.filter((t) => t.request.type === 'ssh').length);

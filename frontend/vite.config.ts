@@ -81,7 +81,7 @@ export default defineConfig({
 				toast: {
 					slots: {
 						title: 'text-sm font-semibold',
-						description: 'text-xs text-muted',
+						description: 'text-xs text-muted select-text',
 					},
 				},
 			},

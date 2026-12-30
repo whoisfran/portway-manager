@@ -163,6 +163,15 @@ body {
 	font-size: 14px;
 	line-height: 1.4;
 	overflow: hidden;
+	-webkit-user-select: none;
+	user-select: none;
+}
+
+/* WebKit inherits user-select into fields, which would make them unusable. */
+input,
+textarea {
+	-webkit-user-select: text;
+	user-select: text;
 }
 
 #app {

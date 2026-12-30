@@ -125,7 +125,7 @@ function clearLogs() {
         <span class="size-[9px] shrink-0 rounded-full border-2 border-current" :class="dotClass" />
         <div class="min-w-0 flex-1">
           <div class="text-[12px] text-muted">Local</div>
-          <div class="font-mono text-[13px] text-link">localhost:{{ profile.localPort }}</div>
+          <div class="select-text font-mono text-[13px] text-link">localhost:{{ profile.localPort }}</div>
         </div>
         <UButton :icon="icons.copy" color="neutral" variant="ghost" size="sm" :ui="{ leadingIcon: 'size-4' }" aria-label="Copiar dirección local" title="Copiar dirección local"
           @click="copy(`localhost:${profile.localPort}`, 'Dirección local')" />
@@ -134,7 +134,7 @@ function clearLogs() {
         <span class="size-[9px] shrink-0 rounded-full border-2 border-current" :class="dotClass" />
         <div class="min-w-0 flex-1">
           <div class="text-[12px] text-muted">Puente</div>
-          <div class="break-all font-mono text-[13px]">{{ bridge || '—' }}</div>
+          <div class="select-text break-all font-mono text-[13px]">{{ bridge || '—' }}</div>
         </div>
         <UButton :icon="icons.copy" color="neutral" variant="ghost" size="sm" :ui="{ leadingIcon: 'size-4' }" aria-label="Copiar puente" title="Copiar puente" :disabled="!bridge"
           @click="copy(bridge, 'Puente')" />
@@ -143,7 +143,7 @@ function clearLogs() {
         <span class="size-[9px] shrink-0 rounded-full border-2 border-current" :class="dotClass" />
         <div class="min-w-0 flex-1">
           <div class="text-[12px] text-muted">Destino</div>
-          <div class="break-all font-mono text-[13px]">{{ shownDestination }}</div>
+          <div class="select-text break-all font-mono text-[13px]">{{ shownDestination }}</div>
         </div>
         <UButton :label="revealed ? 'Ocultar' : 'Ver'" color="neutral" variant="link" size="sm" class="text-[13px] text-link"
           :aria-label="revealed ? 'Ocultar destino' : 'Ver destino completo'" @click="revealed = !revealed" />
@@ -155,7 +155,7 @@ function clearLogs() {
     <dl class="grid grid-cols-2 gap-3">
       <div v-for="item in metaItems" :key="item.label" class="min-w-0">
         <dt class="text-[12px] text-muted">{{ item.label }}</dt>
-        <dd class="truncate" :title="item.value">{{ item.value }}</dd>
+        <dd class="select-text truncate" :title="item.value">{{ item.value }}</dd>
       </div>
       <div>
         <dt class="text-[12px] text-muted">Entorno</dt>
@@ -172,7 +172,7 @@ function clearLogs() {
         <UButton :icon="icons.edit" color="neutral" variant="ghost" size="sm" :ui="{ leadingIcon: 'size-4' }" aria-label="Editar comentarios" title="Editar comentarios"
           @click="profileUi.openEdit(profile)" />
       </div>
-      <p class="whitespace-pre-wrap [overflow-wrap:anywhere]" :class="profile.comments ? 'text-toned' : 'text-dimmed'">{{ profile.comments || 'Sin comentarios' }}</p>
+      <p class="select-text whitespace-pre-wrap [overflow-wrap:anywhere]" :class="profile.comments ? 'text-toned' : 'text-dimmed'">{{ profile.comments || 'Sin comentarios' }}</p>
     </div>
 
     <div class="flex min-h-[150px] flex-1 flex-col">
@@ -184,7 +184,7 @@ function clearLogs() {
           :disabled="logLines.length === 0" @click="clearLogs" />
       </div>
 
-      <div class="min-h-0 flex-1 overflow-y-auto rounded-[10px] border border-default bg-default px-3 py-2.5 font-mono text-[12px] leading-[1.75]">
+      <div class="min-h-0 flex-1 select-text overflow-y-auto rounded-[10px] border border-default bg-default px-3 py-2.5 font-mono text-[12px] leading-[1.75]">
         <p v-if="logLines.length === 0" class="text-dimmed">Sin actividad en el log todavía.</p>
         <p v-for="(line, index) in logLines" :key="index" class="whitespace-pre-wrap [overflow-wrap:anywhere]"
           :class="logColor(line)">{{ line }}</p>

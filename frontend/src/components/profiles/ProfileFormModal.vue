@@ -470,7 +470,7 @@ async function submit() {
               @click="copy(previewCommand, 'Comando')" />
           </div>
           <pre
-            class="whitespace-pre-wrap rounded-[10px] border border-default bg-default px-3.5 py-3 font-mono text-[12px] leading-[1.7] text-toned [overflow-wrap:anywhere] dark:bg-muted">{{ displayedCommand }}</pre>
+            class="select-text whitespace-pre-wrap rounded-[10px] border border-default bg-default px-3.5 py-3 font-mono text-[12px] leading-[1.7] text-toned [overflow-wrap:anywhere] dark:bg-muted">{{ displayedCommand }}</pre>
           <span class="text-[13px] text-muted">Útil para depurar o compartir la conexión con alguien sin la
             app.</span>
         </aside>
