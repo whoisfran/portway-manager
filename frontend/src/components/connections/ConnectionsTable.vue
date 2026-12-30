@@ -168,7 +168,7 @@ const actionUi = { leadingIcon: 'size-[17px]' };
                 </span>
                 <span class="flex min-w-0 flex-col items-start">
                   <!-- No handler: the click bubbles to the row, which makes it keyboard accessible. -->
-                  <button type="button" class="max-w-full truncate font-medium text-link" :title="row.profile.label"
+                  <button type="button" class="max-w-full truncate rounded-sm font-medium text-link focus-visible:outline-offset-2" :title="row.profile.label"
                     :aria-expanded="row.selected">{{ row.profile.label }}</button>
                   <span class="max-w-full truncate text-[13px] text-muted">{{ row.subtitle }}</span>
                 </span>

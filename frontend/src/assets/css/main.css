@@ -167,6 +167,14 @@ body {
 	user-select: none;
 }
 
+/* Inset so scroll containers do not clip it; Nuxt UI buttons (data-slot) bring their own outline. */
+@layer base {
+	button:not([data-slot]):focus-visible {
+		outline: 2px solid var(--app-link);
+		outline-offset: -2px;
+	}
+}
+
 /* WebKit inherits user-select into fields, which would make them unusable. */
 input,
 textarea {
