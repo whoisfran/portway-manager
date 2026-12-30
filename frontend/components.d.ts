@@ -11,6 +11,7 @@ export {}
 /* prettier-ignore */
 declare module 'vue' {
   export interface GlobalComponents {
+    ActiveTunnelsBar: typeof import('./src/components/tunnels/ActiveTunnelsBar.vue')['default']
     AppHeader: typeof import('./src/components/AppHeader.vue')['default']
     AppLogo: typeof import('./src/components/AppLogo.vue')['default']
     CircularProgress: typeof import('./src/components/CircularProgress.vue')['default']
