@@ -1,8 +1,11 @@
 package ssh
 
 import (
+	"bufio"
+	"errors"
 	"io"
 	"net"
+	"os"
 	"strconv"
 	"testing"
 	"time"
@@ -13,9 +16,10 @@ import (
 )
 
 // startTestSSHServer arranca un servidor SSH minimo en 127.0.0.1 que
-// solo completa el handshake (nunca sirve canales de reenvio de
-// verdad): alcanza para probar que Start() regresa sin colgarse --
-// ver el comentario sobre sess.logf en strategy.go.
+// completa el handshake y acepta los canales de reenvio sin mandar nada
+// por ellos: alcanza para probar que Start() regresa sin colgarse (ver
+// el comentario sobre sess.logf en strategy.go) y que Kill corta los
+// reenvios en curso.
 func startTestSSHServer(t *testing.T) (addr string) {
 	t.Helper()
 
@@ -44,7 +48,11 @@ func startTestSSHServer(t *testing.T) (addr string) {
 		defer sshConn.Close()
 		go ssh.DiscardRequests(reqs)
 		for newChan := range chans {
-			_ = newChan.Reject(ssh.Prohibited, "no soportado en esta prueba")
+			_, chanReqs, err := newChan.Accept()
+			if err != nil {
+				return
+			}
+			go ssh.DiscardRequests(chanReqs)
 		}
 	}()
 
@@ -122,5 +130,49 @@ func TestStartReturnsWithoutHanging(t *testing.T) {
 		t.Cleanup(func() { _ = r.session.Kill() })
 	case <-time.After(5 * time.Second):
 		t.Fatal("Start() no regreso en 5s: se colgo (regresion del deadlock en sess.logf)")
+	}
+}
+
+// TestKillClosesForwardedConnections cubre que detener el tunel tambien
+// desconecta a las apps locales que ya lo estaban usando.
+func TestKillClosesForwardedConnections(t *testing.T) {
+	client, err := ssh.Dial("tcp", startTestSSHServer(t), &ssh.ClientConfig{
+		User:            "tester",
+		Auth:            []ssh.AuthMethod{ssh.Password("cualquier-cosa")},
+		HostKeyCallback: ssh.InsecureIgnoreHostKey(),
+	})
+	if err != nil {
+		t.Fatalf("ssh.Dial() error = %v", err)
+	}
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("net.Listen() error = %v", err)
+	}
+
+	sess := newSession(listener, client)
+	t.Cleanup(func() { _ = sess.Kill() })
+	go sess.acceptLoop("localhost:80")
+	go io.Copy(io.Discard, sess.Stderr())
+
+	conn, err := net.Dial("tcp", listener.Addr().String())
+	if err != nil {
+		t.Fatalf("net.Dial() error = %v", err)
+	}
+	defer conn.Close()
+
+	// El primer log confirma que el reenvio ya esta en curso.
+	stdout := bufio.NewReader(sess.Stdout())
+	if _, err := stdout.ReadString('\n'); err != nil {
+		t.Fatalf("leyendo el log de la sesion: %v", err)
+	}
+	go io.Copy(io.Discard, stdout)
+
+	if err := sess.Kill(); err != nil {
+		t.Fatalf("Kill() error = %v", err)
+	}
+
+	_ = conn.SetReadDeadline(time.Now().Add(5 * time.Second))
+	if _, err := conn.Read(make([]byte, 1)); err == nil || errors.Is(err, os.ErrDeadlineExceeded) {
+		t.Fatalf("la conexion local sigue abierta tras Kill: err = %v", err)
 	}
 }

@@ -7,6 +7,7 @@ export const tunnelsApi = {
 	/** No existe conexion rapida: un tunel siempre nace de un perfil ya guardado (ver favoriteId). */
 	start: async (favoriteId: string): Promise<Tunnel> => (await App.StartTunnel(favoriteId)) as Tunnel,
 	stop: (id: string): Promise<void> => App.StopTunnel(id),
+	stopAll: (): Promise<void> => App.StopAllTunnels(),
 	/** Solo lectura: no reserva el puerto, pensado para validar mientras se llena el formulario. */
 	checkPort: (localPort: number): Promise<PortStatus> => App.CheckLocalPort(localPort),
 };

@@ -19,11 +19,12 @@ function confirm(close: () => void) {
 </script>
 
 <template>
-  <UModal v-model:open="open" :title="title" :description="description" close>
+  <UModal v-model:open="open" :title="title" :description="description" close :ui="{ content: 'max-w-[400px]' }">
     <template #footer="{ close }">
       <div class="flex w-full justify-end gap-2">
-        <UButton label="Cancelar" color="neutral" variant="ghost" @click="close" />
-        <UButton :label="confirmLabel" :color="danger ? 'error' : 'primary'" @click="confirm(close)" />
+        <UButton label="Cancelar" color="neutral" variant="outline" class="h-9 px-3.5" @click="close" />
+        <UButton :label="confirmLabel" color="primary" class="h-9 px-3.5 font-semibold text-white"
+          :class="{ 'bg-[#c93a32] hover:bg-[#b5332c] active:bg-[#b5332c] focus-visible:outline-error/40': danger }" @click="confirm(close)" />
       </div>
     </template>
   </UModal>

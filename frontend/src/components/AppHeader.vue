@@ -5,11 +5,9 @@ import AppLogo from '@/components/AppLogo.vue';
 import SettingsPanel from '@/components/SettingsPanel.vue';
 import { useProfileUiStore } from '@/stores/profileUi';
 import { useProfilesStore } from '@/stores/profiles';
-import { useTunnelsStore } from '@/stores/tunnels';
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
+import { onMounted, onUnmounted, ref, watch } from 'vue';
 
 const profilesStore = useProfilesStore();
-const tunnelsStore = useTunnelsStore();
 const profileUi = useProfileUiStore();
 const toast = useToast();
 
@@ -17,8 +15,6 @@ const isMaximised = ref(false);
 const exporting = ref(false);
 const importing = ref(false);
 const settingsOpen = ref(false);
-
-const activeCount = computed(() => profilesStore.profiles.filter((p) => tunnelsStore.findFor(p)).length);
 
 watch(isMaximised, (value) => document.documentElement.classList.toggle('maximised', value));
 
@@ -83,46 +79,27 @@ async function importProfiles() {
 </script>
 
 <template>
-  <header class="app-region-drag flex h-13 shrink-0 items-center gap-3 border-b border-muted pl-4 pr-2.5"
+  <header class="app-region-drag flex h-[52px] shrink-0 items-center gap-2 border-b border-default bg-muted pl-[18px] pr-3"
     @dblclick="onDoubleClick">
     <div class="flex items-center gap-2 select-none">
       <AppLogo :size="24" />
-      <span class="font-semibold">Portway</span>
-    </div>
-
-    <div class="app-region-no-drag ml-4 flex min-w-0 items-center gap-3">
-      <UInput v-model="profileUi.search" :icon="icons.search" placeholder="Buscar" aria-label="Buscar" size="md"
-        class="w-[clamp(160px,22vw,420px)]" />
-      <div class="flex items-center gap-2">
-        <button type="button"
-          class="rounded-full border px-2.5 py-1 text-[0.8rem] font-medium transition-colors"
-          :class="!profileUi.activeOnly ? 'border-transparent bg-accented text-default' : 'border-default text-toned hover:bg-elevated'"
-          :aria-pressed="!profileUi.activeOnly" @click="profileUi.activeOnly = false">
-          Todas
-        </button>
-        <button type="button"
-          class="rounded-full border px-2.5 py-1 text-[0.8rem] font-medium transition-colors"
-          :class="profileUi.activeOnly ? 'border-transparent bg-accented text-default' : 'border-default text-toned hover:bg-elevated'"
-          :aria-pressed="profileUi.activeOnly" @click="profileUi.activeOnly = true">
-          Activas {{ activeCount }}
-        </button>
-      </div>
+      <span class="text-[16px] font-semibold">Portway</span>
     </div>
 
     <div class="flex-1" />
 
-    <div class="app-region-no-drag flex items-center gap-1.5">
-      <UButton :icon="icons.import" color="neutral" variant="ghost" class="size-9 justify-center text-toned hover:text-highlighted" :ui="{ leadingIcon: 'size-5' }" aria-label="Importar" :loading="importing"
-        @click="importProfiles" />
-      <UButton :icon="icons.export" color="neutral" variant="ghost" class="size-9 justify-center text-toned hover:text-highlighted" :ui="{ leadingIcon: 'size-5' }" aria-label="Exportar" :loading="exporting"
-        @click="exportProfiles" />
-      <UButton :icon="icons.add" label="Nueva" color="primary" class="mx-1 text-white" @click="profileUi.openCreate" />
-      <span class="mx-1 h-5.5 w-px bg-(--ui-border)" />
-      <UButton :icon="icons.settings" color="neutral" variant="ghost" class="size-9 justify-center text-toned hover:text-highlighted" :ui="{ leadingIcon: 'size-5' }" aria-label="Ajustes"
-        @click="settingsOpen = true" />
+    <div class="app-region-no-drag flex items-center gap-2">
+      <UInput v-model="profileUi.search" :icon="icons.search" placeholder="Buscar conexiones…"
+        aria-label="Buscar conexiones" size="md" class="w-[280px]" :ui="{ base: 'h-[34px] rounded-[9px]', leadingIcon: 'size-[17px]' }" />
+      <UButton :icon="icons.import" color="neutral" variant="ghost" class="size-[34px] justify-center text-toned hover:text-highlighted" :ui="{ leadingIcon: 'size-[19px]' }"
+        aria-label="Importar" title="Importar" :loading="importing" @click="importProfiles" />
+      <UButton :icon="icons.export" color="neutral" variant="ghost" class="size-[34px] justify-center text-toned hover:text-highlighted" :ui="{ leadingIcon: 'size-[19px]' }"
+        aria-label="Exportar" title="Exportar" :loading="exporting" @click="exportProfiles" />
+      <UButton :icon="icons.settings" color="neutral" variant="ghost" class="size-[34px] justify-center text-toned hover:text-highlighted" :ui="{ leadingIcon: 'size-[19px]' }"
+        aria-label="Ajustes" title="Ajustes" @click="settingsOpen = true" />
     </div>
 
-    <span class="mx-3 h-5.5 w-px bg-(--ui-border)" />
+    <span class="mx-1 h-5 w-px bg-(--ui-border)" />
 
     <div class="app-region-no-drag flex items-center gap-1">
       <UButton :icon="isMaximised ? icons.restore : icons.maximise" color="neutral" variant="ghost" class="size-8 justify-center text-toned hover:text-highlighted" :ui="{ leadingIcon: 'size-4' }"

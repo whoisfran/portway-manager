@@ -6,6 +6,7 @@ import { usePortAvailability } from '@/composables/usePortAvailability';
 import { useAwsEnvironmentStore } from '@/stores/awsEnvironment';
 import { useProfileUiStore } from '@/stores/profileUi';
 import { useProfilesStore } from '@/stores/profiles';
+import { useTunnelsStore } from '@/stores/tunnels';
 import type { ConnectionProfile } from '@/types/domain';
 import { computed, reactive, ref, watch } from 'vue';
 
@@ -14,6 +15,7 @@ const open = defineModel<boolean>('open', { default: false });
 
 const profilesStore = useProfilesStore();
 const profileUi = useProfileUiStore();
+const tunnelsStore = useTunnelsStore();
 const awsEnvironment = useAwsEnvironmentStore();
 const toast = useToast();
 const { copy } = useClipboard();
@@ -64,13 +66,14 @@ const isEditing = computed(() => Boolean(props.profile?.id));
 const localPortRef = computed(() => state.localPort || null);
 const { status: portStatus, checking: checkingPort } = usePortAvailability(localPortRef);
 
-// value queda como string abierto (no ConnectionType/SSHAuthMethod)
-// para que coincida con el tipo de state.type/state.authMethod, que
-// tambien es string abierto -- ver el comentario en types/domain.ts.
-const typeOptions: Array<{ label: string; value: string }> = [
-  { label: 'AWS Systems Manager (SSM)', value: 'ssm' },
-  { label: 'SSH', value: 'ssh' },
-];
+const portOwnerId = computed(
+  () => tunnelsStore.activeTunnels.find((t) => t.request.localPort === state.localPort)?.request.favoriteId,
+);
+const usedByThisProfile = computed(() => Boolean(state.id) && portOwnerId.value === state.id);
+const portOwnerLabel = computed(
+  () => (portOwnerId.value && profilesStore.getById(portOwnerId.value)?.label) || portStatus.value?.conflictLabel,
+);
+
 const authMethodOptions: Array<{ label: string; value: string }> = [
   { label: 'Contraseña', value: 'password' },
   { label: 'Llave privada', value: 'privateKey' },
@@ -98,9 +101,11 @@ const environmentModel = computed({
 });
 
 const typeCards = [
-  { value: 'ssm', title: 'AWS SSM', hint: 'Session Manager, sin bastión' },
-  { value: 'ssh', title: 'SSH', hint: 'Túnel por un host bastión' },
+  { value: 'ssm', title: 'AWS SSM', hint: 'Session Manager, sin bastión', icon: icons.cloud },
+  { value: 'ssh', title: 'SSH', hint: 'Túnel por un host bastión', icon: icons.terminal },
 ];
+
+const sectionTitle = 'mt-1 text-[12px] font-semibold uppercase tracking-wider text-muted';
 
 const effectiveRemoteHost = computed(() => (useRemoteHost.value ? state.remoteHost?.trim() ?? '' : ''));
 const previewBridge = computed(() => {
@@ -113,6 +118,7 @@ const maskedRemoteHost = computed(() => `${effectiveRemoteHost.value.slice(0, 12
 const hideRemoteHost = computed(() => !revealed.value && Boolean(effectiveRemoteHost.value));
 const previewDestination = computed(() => {
   const profile = { ...state, remoteHost: effectiveRemoteHost.value };
+  if (!profile.remotePort || destinationOf(profile).startsWith(':')) return '—';
   return hideRemoteHost.value ? maskDestination(profile) : destinationOf(profile);
 });
 const previewCommand = computed(() => {
@@ -130,6 +136,12 @@ const previewCommand = computed(() => {
   const params = `${remote ? `host=${remote},` : ''}portNumber=${state.remotePort},localPortNumber=${state.localPort}`;
   return ['aws ssm start-session', `--target ${state.instanceId || '<instance-id>'}`, `--document-name ${document}`, `--parameters ${params}`, ...flags].join(' \\\n  ');
 });
+
+const previewRoute = computed(() => [
+  { label: 'Local', value: `localhost:${state.localPort || '—'}`, icon: icons.local, iconClass: 'text-link', valueClass: 'text-link' },
+  { label: 'Puente', value: previewBridge.value, icon: icons.bridge, iconClass: 'text-toned', valueClass: '' },
+  { label: 'Destino', value: previewDestination.value, icon: icons.destination, iconClass: 'text-toned', valueClass: '' },
+]);
 
 const displayedCommand = computed(() =>
   hideRemoteHost.value ? previewCommand.value.replaceAll(effectiveRemoteHost.value, maskedRemoteHost.value) : previewCommand.value,
@@ -268,6 +280,7 @@ async function submit() {
   saving.value = true;
   try {
     const saved = await profilesStore.save({ ...state });
+    if (!isEditing.value) profileUi.resetFilters();
     profileUi.selectProfile(saved.id);
     toast.add({ title: isEditing.value ? 'Perfil actualizado' : 'Perfil creado', color: 'success' });
     open.value = false;
@@ -281,22 +294,28 @@ async function submit() {
 
 <template>
   <UModal v-model:open="open" :title="isEditing ? 'Editar conexión' : 'Nueva conexión'" close
-    :ui="{ content: 'w-[min(1240px,94vw)] max-w-none', body: 'p-0 sm:p-0' }">
+    :ui="{ content: 'w-[min(1080px,calc(100vw-40px))] max-w-none max-h-[calc(100dvh-40px)] sm:max-h-[calc(100dvh-40px)]', body: 'p-0 sm:p-0' }">
     <template #body>
-      <div class="grid max-h-[calc(100vh-160px)] min-h-0 grid-cols-1 overflow-y-auto min-[1100px]:grid-cols-[minmax(0,1fr)_clamp(340px,34%,480px)] min-[1100px]:grid-rows-[minmax(0,1fr)] min-[1100px]:overflow-hidden">
-        <form class="flex min-w-0 flex-col gap-3.5 px-5.5 py-4.5 min-[1100px]:overflow-y-auto" @submit.prevent="submit">
-          <div role="radiogroup" aria-label="Tipo de conexión" class="grid grid-cols-2 gap-2.5">
+      <div class="grid max-h-[calc(100dvh-158px)] min-h-0 grid-cols-1 overflow-y-auto min-[1100px]:grid-cols-[minmax(0,1fr)_352px] min-[1100px]:grid-rows-[minmax(0,1fr)] min-[1100px]:overflow-hidden">
+        <form class="flex min-w-0 flex-col gap-3.5 px-[22px] py-[18px] min-[1100px]:overflow-y-auto" @submit.prevent="submit">
+          <div role="radiogroup" aria-label="Tipo de conexión" class="grid grid-cols-2 gap-3.5">
             <button v-for="card in typeCards" :key="card.value" type="button" role="radio"
               :aria-checked="state.type === card.value"
-              class="flex flex-col rounded-[10px] border px-3 py-2.5 text-left transition-colors"
+              class="flex items-center gap-3 rounded-[10px] border px-3 py-2.5 text-left transition-colors"
               :class="state.type === card.value ? 'border-primary bg-primary/10' : 'border-default hover:bg-elevated'"
               @click="state.type = card.value">
-              <span class="font-semibold">{{ card.title }}</span>
-              <span class="text-xs text-muted">{{ card.hint }}</span>
+              <span class="grid size-[34px] shrink-0 place-items-center rounded-[9px]"
+                :class="state.type === card.value ? 'bg-primary text-white' : 'bg-accented text-toned'">
+                <UIcon :name="card.icon" class="size-[19px]" />
+              </span>
+              <span class="flex flex-col">
+                <span class="font-semibold">{{ card.title }}</span>
+                <span class="text-[13px] text-toned">{{ card.hint }}</span>
+              </span>
             </button>
           </div>
 
-          <div class="grid grid-cols-3 gap-3.5">
+          <div class="grid grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)_minmax(0,1.1fr)] gap-3.5">
             <UFormField label="Nombre" required>
               <UInput v-model="state.label" placeholder="ej. DB producción" class="w-full" />
             </UFormField>
@@ -304,13 +323,15 @@ async function submit() {
               <UInputMenu v-model="state.group" mode="autocomplete" :items="groupOptions" placeholder="Opcional"
                 class="w-full" />
             </UFormField>
-            <UFormField label="Entorno">
-              <USelect v-model="environmentModel" :items="environmentOptions" class="w-full" />
-            </UFormField>
+            <div role="group" aria-label="Entorno" class="flex min-w-0 flex-col gap-1.5">
+              <span class="text-[13px] font-medium text-toned">Entorno</span>
+              <UTabs :model-value="environmentModel" :items="environmentOptions" :content="false" color="neutral" size="xs"
+                @update:model-value="(value: string | number) => (environmentModel = String(value))" />
+            </div>
           </div>
 
           <template v-if="state.type === 'ssm'">
-            <p class="text-[0.8rem] font-semibold uppercase tracking-wider text-muted">AWS</p>
+            <h3 :class="sectionTitle">AWS</h3>
             <div class="grid grid-cols-2 gap-3.5">
               <UFormField label="Perfil" required>
                 <USelect v-model="state.profile" :items="profileOptions" :loading="awsEnvironment.loadingProfiles"
@@ -327,22 +348,22 @@ async function submit() {
                 <USelect :model-value="state.instanceId" :items="instanceOptions"
                   :loading="awsEnvironment.loadingInstances" :disabled="!state.profile || !state.region"
                   placeholder="Selecciona una instancia" class="w-full" @update:model-value="selectInstance" />
-                <UButton :icon="icons.refresh" color="neutral" variant="soft" aria-label="Actualizar instancias"
+                <UButton :icon="icons.refresh" color="neutral" variant="outline" aria-label="Actualizar instancias"
+                  class="size-[38px] shrink-0 justify-center text-toned" :ui="{ leadingIcon: 'size-[17px]' }"
                   :loading="awsEnvironment.loadingInstances" :disabled="!state.profile || !state.region"
                   @click="loadInstances" />
               </div>
-              <p v-if="awsEnvironment.instancesError" class="mt-1 text-xs text-error">{{ awsEnvironment.instancesError
+              <p v-if="awsEnvironment.instancesError" class="mt-1 text-[12.5px] text-error">{{ awsEnvironment.instancesError
                 }}</p>
             </UFormField>
           </template>
 
           <template v-else>
-            <p class="text-[0.8rem] font-semibold uppercase tracking-wider text-muted">SSH</p>
-            <UFormField label="Host" required>
-              <UInput v-model="state.host" placeholder="ej. bastion.midominio.com" class="w-full" />
-            </UFormField>
-
-            <div class="grid grid-cols-2 gap-3.5">
+            <h3 :class="sectionTitle">Servidor SSH</h3>
+            <div class="grid grid-cols-[minmax(0,2fr)_minmax(0,0.8fr)_minmax(0,1.2fr)] gap-3.5">
+              <UFormField label="Host" required>
+                <UInput v-model="state.host" placeholder="ej. bastion.midominio.com" class="w-full" />
+              </UFormField>
               <UFormField label="Puerto SSH">
                 <UInputNumber v-model="state.port" :min="1" :max="65535" :increment="false" :decrement="false"
                   :format-options="{ useGrouping: false }" :ui="{ base: 'text-left' }" class="w-full" />
@@ -352,110 +373,115 @@ async function submit() {
               </UFormField>
             </div>
 
-            <UFormField label="Método de autenticación" required>
-              <USelect v-model="state.authMethod" :items="authMethodOptions" class="w-full" />
-            </UFormField>
+            <div class="grid grid-cols-2 items-start gap-3.5">
+              <div role="group" aria-label="Método de autenticación" class="flex min-w-0 flex-col gap-1.5">
+                <span class="text-[13px] font-medium text-toned">Método de autenticación</span>
+                <UTabs :model-value="state.authMethod" :items="authMethodOptions" :content="false" color="neutral"
+                  size="xs"
+                  @update:model-value="(value: string | number) => (state.authMethod = String(value))" />
+              </div>
 
-            <UFormField v-if="state.authMethod === 'password'" label="Contraseña" :required="!isEditing">
-              <UInput v-model="state.password" type="password" :placeholder="isEditing ? 'Sin cambios' : ''"
-                class="w-full" />
-              <p v-if="isEditing" class="mt-1 text-xs text-muted">Déjala en blanco para conservar la contraseña ya
-                guardada.</p>
-            </UFormField>
-
-            <template v-else>
-              <UFormField label="Llave privada" required>
-                <div class="flex gap-2">
-                  <UInput :model-value="state.privateKeyPath" readonly placeholder="Selecciona un archivo…"
-                    class="w-full" />
-                  <UButton label="Buscar…" :icon="icons.folderOpen" color="neutral" variant="soft"
-                    :loading="pickingKey" @click="pickPrivateKey" />
-                </div>
+              <UFormField v-if="state.authMethod === 'password'" label="Contraseña" :required="!isEditing">
+                <UInput v-model="state.password" type="password" :placeholder="isEditing ? 'Sin cambios' : ''"
+                  class="w-full" />
+                <p v-if="isEditing" class="mt-1 text-[12.5px] text-muted">Déjala en blanco para conservar la contraseña ya
+                  guardada.</p>
               </UFormField>
-              <UFormField label="Passphrase (opcional)">
+              <UFormField v-else label="Passphrase (opcional)">
                 <UInput v-model="state.passphrase" type="password" :placeholder="isEditing ? 'Sin cambios' : ''"
                   class="w-full" />
-                <p v-if="isEditing" class="mt-1 text-xs text-muted">Déjala en blanco para conservar la ya guardada.</p>
+                <p v-if="isEditing" class="mt-1 text-[12.5px] text-muted">Déjala en blanco para conservar la ya guardada.</p>
               </UFormField>
-            </template>
+            </div>
+
+            <UFormField v-if="state.authMethod !== 'password'" label="Llave privada" required>
+              <div class="flex gap-2">
+                <UInput :model-value="state.privateKeyPath" readonly placeholder="Selecciona un archivo…"
+                  class="w-full" :ui="{ base: 'font-mono md:text-[13px]' }" />
+                <UButton label="Buscar…" :icon="icons.folderOpen" color="neutral" variant="outline"
+                  class="h-[38px] shrink-0 px-3.5" :loading="pickingKey" @click="pickPrivateKey" />
+              </div>
+            </UFormField>
           </template>
 
-          <p class="text-[0.8rem] font-semibold uppercase tracking-wider text-muted">Puertos y destino</p>
-          <div class="grid grid-cols-2 gap-3.5">
+          <h3 :class="sectionTitle">Puertos y destino</h3>
+          <div class="grid grid-cols-[minmax(0,1fr)_20px_minmax(0,1fr)] items-start gap-3">
             <UFormField label="Puerto local" required>
-              <UInputNumber v-model="state.localPort" :min="1" :max="65535" :increment="false" :decrement="false"
-                :format-options="{ useGrouping: false }" :ui="{ base: 'text-left' }" class="w-full" />
-              <p v-if="checkingPort" class="mt-1 text-xs text-muted">Comprobando puerto…</p>
-              <p v-else-if="portStatus?.available" class="mt-1 flex items-center gap-1 text-xs text-green-600 dark:text-green-400">
+              <UInputNumber :model-value="state.localPort || null" placeholder="5433"
+                @update:model-value="(value: number | null) => (state.localPort = value ?? 0)" :min="1" :max="65535" :increment="false" :decrement="false"
+                :format-options="{ useGrouping: false }" :ui="{ base: 'text-left font-mono md:text-[13px]' }" class="w-full" />
+              <p v-if="checkingPort" class="mt-1.5 text-[12.5px] text-muted">Comprobando puerto…</p>
+              <p v-else-if="!state.localPort" class="mt-1.5 text-[12.5px] text-muted">Se comprueba al escribirlo</p>
+              <p v-else-if="portStatus?.available" class="mt-1.5 flex items-center gap-1 text-[12.5px] text-success">
                 <UIcon :name="icons.check" class="size-3.5" />Libre
               </p>
-              <p v-else-if="portStatus && portStatus.inUseBySameApp" class="mt-1 text-xs text-warning">
-                En uso por el túnel «{{ portStatus.conflictLabel }}». Podrías detenerlo antes de iniciar este.
+              <p v-else-if="portStatus?.inUseBySameApp && usedByThisProfile" class="mt-1.5 text-[12.5px] text-muted">
+                En uso por esta conexión
               </p>
-              <p v-else-if="portStatus" class="mt-1 text-xs text-error">
+              <p v-else-if="portStatus?.inUseBySameApp" class="mt-1.5 text-[12.5px] text-warning">
+                En uso por el túnel «{{ portOwnerLabel }}». Podrías detenerlo antes de iniciar este.
+              </p>
+              <p v-else-if="portStatus" class="mt-1 text-[12.5px] text-error">
                 Ocupado por el sistema. Elige otro.
               </p>
             </UFormField>
+            <UIcon :name="icons.arrowRight" class="mt-[33px] size-5 text-muted" />
             <UFormField label="Puerto remoto" required>
-              <UInputNumber v-model="state.remotePort" :min="1" :max="65535" :increment="false" :decrement="false"
-                :format-options="{ useGrouping: false }" :ui="{ base: 'text-left' }" class="w-full" />
+              <UInputNumber :model-value="state.remotePort || null" placeholder="5432"
+                @update:model-value="(value: number | null) => (state.remotePort = value ?? 0)" :min="1" :max="65535" :increment="false" :decrement="false"
+                :format-options="{ useGrouping: false }" :ui="{ base: 'text-left font-mono md:text-[13px]' }" class="w-full" />
             </UFormField>
           </div>
 
           <USwitch v-model="useRemoteHost" color="primary" :label="remoteHostToggleLabel" />
           <UFormField v-if="useRemoteHost" label="Host remoto">
-            <UInput v-model="state.remoteHost" :type="revealed ? 'text' : 'password'" autocomplete="off"
-              placeholder="ej. mi-base.internal" class="w-full" :ui="{ trailing: 'pe-1' }">
-              <template #trailing>
-                <UButton :icon="revealed ? icons.hide : icons.reveal" color="neutral" variant="link" size="sm"
-                  :aria-label="revealed ? 'Ocultar host remoto' : 'Mostrar host remoto'"
-                  :aria-pressed="revealed" @click="revealed = !revealed" />
-              </template>
-            </UInput>
+            <div class="flex gap-2">
+              <UInput v-model="state.remoteHost" :type="revealed ? 'text' : 'password'" autocomplete="off"
+                placeholder="ej. mi-base.internal" class="w-full" :ui="{ base: 'font-mono md:text-[13px]' }" />
+              <UButton :icon="revealed ? icons.hide : icons.reveal" color="neutral" variant="outline"
+                class="size-[38px] shrink-0 justify-center text-toned" :ui="{ leadingIcon: 'size-[17px]' }"
+                :aria-label="revealed ? 'Ocultar host remoto' : 'Mostrar host remoto'"
+                :aria-pressed="revealed" @click="revealed = !revealed" />
+            </div>
           </UFormField>
 
           <UFormField label="Comentarios (opcional)">
-            <UTextarea v-model="state.comments" :rows="2" autoresize class="w-full" />
+            <UTextarea v-model="state.comments" :rows="2" autoresize class="w-full" :ui="{ base: 'min-h-[58px]' }" />
           </UFormField>
-
-          <p v-if="formError" class="text-sm text-error">{{ formError }}</p>
         </form>
 
-        <aside
-          class="flex min-w-0 flex-col gap-3.5 border-t border-muted bg-muted/40 p-5 min-[1100px]:overflow-y-auto min-[1100px]:border-t-0 min-[1100px]:border-l">
-          <span class="text-[0.8rem] font-semibold uppercase tracking-wider text-muted">Vista previa</span>
-          <div class="divide-y divide-(--ui-border-muted) rounded-[10px] border border-default bg-elevated">
-            <div class="flex items-center gap-2.5 px-3.5 py-3">
-              <UIcon :name="icons.local" class="size-4 shrink-0 text-primary" />
-              <span class="font-mono text-sm text-primary">localhost:{{ state.localPort || '—' }}</span>
-            </div>
-            <div class="flex items-center gap-2.5 px-3.5 py-3">
-              <UIcon :name="icons.bridge" class="size-4 shrink-0 text-toned" />
-              <span class="min-w-0 [overflow-wrap:anywhere] font-mono text-sm">{{ previewBridge }}</span>
-            </div>
-            <div class="flex items-center gap-2.5 px-3.5 py-3">
-              <UIcon :name="icons.destination" class="size-4 shrink-0 text-toned" />
-              <span class="min-w-0 [overflow-wrap:anywhere] font-mono text-xs">{{ previewDestination }}</span>
+        <aside aria-label="Vista previa"
+          class="flex min-w-0 flex-col gap-3 border-t border-default bg-muted px-5 py-[18px] dark:bg-default min-[1100px]:overflow-y-auto min-[1100px]:border-t-0 min-[1100px]:border-l">
+          <h3 :class="sectionTitle">Vista previa</h3>
+          <div class="rounded-xl border border-default bg-default px-3.5 py-1 dark:bg-elevated">
+            <div v-for="step in previewRoute" :key="step.label" class="flex items-center gap-3 py-2.5">
+              <UIcon :name="step.icon" class="size-[18px] shrink-0" :class="step.iconClass" />
+              <div class="min-w-0">
+                <div class="text-[12px] text-muted">{{ step.label }}</div>
+                <div class="font-mono text-[13px] [overflow-wrap:anywhere]" :class="step.valueClass">{{ step.value }}</div>
+              </div>
             </div>
           </div>
 
           <div class="mt-1.5 flex items-center justify-between">
-            <span class="text-[0.8rem] font-semibold uppercase tracking-wider text-muted">Comando equivalente</span>
-            <UButton :icon="icons.copy" color="neutral" variant="ghost" size="xs" aria-label="Copiar comando"
+            <h3 :class="sectionTitle">Comando equivalente</h3>
+            <UButton :icon="icons.copy" color="neutral" variant="ghost" class="size-[30px] justify-center text-toned"
+              :ui="{ leadingIcon: 'size-4' }" aria-label="Copiar comando"
               @click="copy(previewCommand, 'Comando')" />
           </div>
           <pre
-            class="overflow-x-auto whitespace-pre rounded-lg border border-muted bg-muted p-3 font-mono text-[0.8rem] leading-relaxed text-toned">{{ displayedCommand }}</pre>
-          <span class="text-xs leading-normal text-muted">Útil para depurar o compartir la conexión con alguien sin la
+            class="select-text whitespace-pre-wrap rounded-[10px] border border-default bg-default px-3.5 py-3 font-mono text-[12px] leading-[1.7] text-toned [overflow-wrap:anywhere] dark:bg-muted">{{ displayedCommand }}</pre>
+          <span class="text-[13px] text-muted">Útil para depurar o compartir la conexión con alguien sin la
             app.</span>
         </aside>
       </div>
     </template>
 
     <template #footer="{ close }">
-      <div class="flex w-full justify-end gap-2">
-        <UButton label="Cancelar" color="neutral" variant="ghost" @click="close" />
-        <UButton label="Guardar" color="primary" class="text-white" :loading="saving" @click="submit" />
+      <div class="flex w-full items-center justify-end gap-2">
+        <span role="alert" class="min-w-0 flex-1 text-error">{{ formError }}</span>
+        <UButton label="Cancelar" color="neutral" variant="outline" class="h-9 bg-transparent px-3.5 dark:bg-transparent" @click="close" />
+        <UButton :label="isEditing ? 'Guardar cambios' : 'Guardar'" color="primary" class="h-9 px-[18px] font-semibold text-white" :loading="saving" @click="submit" />
       </div>
     </template>
   </UModal>

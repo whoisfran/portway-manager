@@ -5,6 +5,7 @@ package application
 
 import (
 	"bufio"
+	"errors"
 	"fmt"
 	"io"
 	"strings"
@@ -24,7 +25,7 @@ import (
 type TunnelService interface {
 	Start(req models.TunnelRequest) (*models.Tunnel, error)
 	Stop(id string) error
-	StopAll()
+	StopAll() error
 	List() []*models.Tunnel
 	// CheckPort indica si un puerto local esta disponible, sin
 	// reservarlo. Pensado para que el frontend valide el puerto
@@ -51,6 +52,8 @@ const (
 	defaultReconnectBackoff     = 5 * time.Second
 	defaultStableAfter          = 30 * time.Second
 )
+
+var errTunnelNotFound = errors.New("tunel no encontrado")
 
 type tunnelManager struct {
 	mu                sync.Mutex
@@ -148,6 +151,13 @@ func (m *tunnelManager) Start(req models.TunnelRequest) (*models.Tunnel, error) 
 	}
 
 	m.mu.Lock()
+	// Stop pudo retirar el tunel mientras la sesion arrancaba; registrarla
+	// ahora dejaria una conexion viva que nadie puede detener.
+	if _, ok := m.tunnels[tunnel.ID]; !ok {
+		m.mu.Unlock()
+		m.discard(tunnel.ID, req.FavoriteID, session)
+		return nil, fmt.Errorf("el tunel se detuvo antes de terminar de conectar")
+	}
 	m.sessions[tunnel.ID] = session
 	snapshot := *tunnel
 	m.mu.Unlock()
@@ -155,6 +165,16 @@ func (m *tunnelManager) Start(req models.TunnelRequest) (*models.Tunnel, error) 
 	go m.await(tunnel.ID, req, session)
 
 	return &snapshot, nil
+}
+
+// discard mata una sesion que nunca llego a registrarse. Consume su
+// salida a la vez porque sin lector ni Wait la sesion SSH se queda
+// bloqueada en su io.Pipe y el proceso SSM queda zombie.
+func (m *tunnelManager) discard(id, favoriteID string, session domain.RunningSession) {
+	go m.runSession(id, favoriteID, session, nil)
+	if err := session.Kill(); err != nil {
+		m.logf(id, favoriteID, "no se pudo cerrar la sesion: %v", err)
+	}
 }
 
 // portInUseLocked busca un tunel activo que ya use el puerto local
@@ -421,7 +441,7 @@ func (m *tunnelManager) reconnect(id string, req models.TunnelRequest, attempt i
 		tunnel, ok = m.tunnels[id]
 		if !ok {
 			m.mu.Unlock()
-			_ = session.Kill()
+			m.discard(id, req.FavoriteID, session)
 			return nil, attempt
 		}
 		tunnel.Status = "starting"
@@ -498,7 +518,7 @@ func (m *tunnelManager) Stop(id string) error {
 	tunnel, tunnelOK := m.tunnels[id]
 	if !tunnelOK {
 		m.mu.Unlock()
-		return fmt.Errorf("tunel no encontrado")
+		return errTunnelNotFound
 	}
 	session, sessionOK := m.sessions[id]
 
@@ -517,18 +537,26 @@ func (m *tunnelManager) Stop(id string) error {
 	return killErr
 }
 
-// StopAll termina todos los tuneles activos; se usa al cerrar la app.
-func (m *tunnelManager) StopAll() {
-	m.mu.Lock()
-	ids := make([]string, 0, len(m.tunnels))
-	for id := range m.tunnels {
-		ids = append(ids, id)
-	}
-	m.mu.Unlock()
+// StopAll termina todos los tuneles activos, cada uno con el Kill de su
+// propia sesion (SSM o SSH). Van en paralelo porque Kill puede tardar
+// varios segundos en confirmar el cierre, y un fallo no impide cerrar
+// los demas: se devuelven todos juntos.
+func (m *tunnelManager) StopAll() error {
+	tunnels := m.List()
+	errs := make([]error, len(tunnels))
 
-	for _, id := range ids {
-		_ = m.Stop(id)
+	var wg sync.WaitGroup
+	for i, t := range tunnels {
+		wg.Go(func() {
+			// errTunnelNotFound: termino solo entre List y Stop.
+			if err := m.Stop(t.ID); err != nil && !errors.Is(err, errTunnelNotFound) {
+				errs[i] = fmt.Errorf("%s: %w", t.Request.TargetLabel(), err)
+			}
+		})
 	}
+	wg.Wait()
+
+	return errors.Join(errs...)
 }
 
 // List devuelve una copia del estado actual de cada tunel activo.

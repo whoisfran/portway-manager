@@ -85,6 +85,15 @@ export const useTunnelsStore = defineStore('tunnels', () => {
 		await tunnelsApi.stop(id);
 	}
 
+	async function stopAll(): Promise<void> {
+		try {
+			await tunnelsApi.stopAll();
+		} finally {
+			// Un evento "stopped" pudo llegar antes de que start() guardara el tunel.
+			await fetchAll();
+		}
+	}
+
 	function checkPort(localPort: number): Promise<PortStatus> {
 		return tunnelsApi.checkPort(localPort);
 	}
@@ -108,6 +117,7 @@ export const useTunnelsStore = defineStore('tunnels', () => {
 		fetchAll,
 		start,
 		stop,
+		stopAll,
 		checkPort,
 		clearLogs,
 		findFor,

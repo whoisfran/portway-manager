@@ -471,3 +471,86 @@ func TestStop_LogsDisconnection(t *testing.T) {
 		t.Fatalf("falta la linea de log de desconexion: %v", publisher.logs)
 	}
 }
+
+// failingKillSession simula una sesion que no se deja cerrar.
+type failingKillSession struct{ *fakeSession }
+
+func (s failingKillSession) Kill() error {
+	_ = s.fakeSession.Kill()
+	return fmt.Errorf("permiso denegado")
+}
+
+func assertKilled(t *testing.T, s *fakeSession) {
+	t.Helper()
+	select {
+	case <-s.killed:
+	case <-time.After(2 * time.Second):
+		t.Fatal("la sesion sigue viva")
+	}
+}
+
+// TestStopAll_ClosesEverySessionDespiteFailures cubre que un tunel que
+// falla al cerrarse no impide cerrar los demas, y que su error se
+// reporta.
+func TestStopAll_ClosesEverySessionDespiteFailures(t *testing.T) {
+	sessions := []*fakeSession{newFakeSession(), newFakeSession(), newFakeSession()}
+	strategy := &fakeStrategy{favoriteType: models.FavoriteTypeSSM}
+	strategy.startFn = func(call int) (domain.RunningSession, error) {
+		if call == 0 {
+			return failingKillSession{sessions[0]}, nil
+		}
+		return sessions[call], nil
+	}
+	m, _ := newTestManager(strategy, models.AppSettings{AutoReconnectSSM: true})
+
+	for i := range sessions {
+		req := testRequest(models.FavoriteTypeSSM)
+		req.LocalPort += i
+		if _, err := m.Start(req); err != nil {
+			t.Fatalf("Start %d: %v", i, err)
+		}
+	}
+
+	err := m.StopAll()
+	if err == nil || !strings.Contains(err.Error(), "permiso denegado") {
+		t.Fatalf("StopAll() error = %v, quiero el fallo de la primera sesion", err)
+	}
+	for _, s := range sessions {
+		assertKilled(t, s)
+	}
+	if left := m.List(); len(left) != 0 {
+		t.Fatalf("quedaron %d tuneles registrados", len(left))
+	}
+}
+
+// TestStopAll_KillsSessionStillStarting cubre la carrera en la que se
+// detiene todo mientras un tunel aun esta conectando.
+func TestStopAll_KillsSessionStillStarting(t *testing.T) {
+	session := newFakeSession()
+	connecting := make(chan struct{})
+	release := make(chan struct{})
+	strategy := &fakeStrategy{favoriteType: models.FavoriteTypeSSH}
+	strategy.startFn = func(int) (domain.RunningSession, error) {
+		close(connecting)
+		<-release
+		return session, nil
+	}
+	m, _ := newTestManager(strategy, models.AppSettings{})
+
+	startErr := make(chan error, 1)
+	go func() {
+		_, err := m.Start(testRequest(models.FavoriteTypeSSH))
+		startErr <- err
+	}()
+
+	<-connecting
+	if err := m.StopAll(); err != nil {
+		t.Fatalf("StopAll: %v", err)
+	}
+	close(release)
+
+	if err := <-startErr; err == nil {
+		t.Fatal("Start deberia fallar si el tunel se detuvo mientras conectaba")
+	}
+	assertKilled(t, session)
+}

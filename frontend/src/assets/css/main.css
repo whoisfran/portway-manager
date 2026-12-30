@@ -32,6 +32,15 @@
 		U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 @font-face {
+	font-family: 'Geist';
+	font-style: normal;
+	font-display: swap;
+	font-weight: 700;
+	src: url('@fontsource/geist/files/geist-latin-700-normal.woff2') format('woff2');
+	unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+		U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
 	font-family: 'Geist Mono';
 	font-style: normal;
 	font-display: swap;
@@ -57,17 +66,22 @@
 	--font-sans: 'Geist', sans-serif;
 	--font-mono: 'Geist Mono', monospace;
 
-	--color-portway-50: #f3f1ff;
-	--color-portway-100: #e9e5ff;
-	--color-portway-200: #d5ceff;
-	--color-portway-300: #b4abff;
-	--color-portway-400: #9d92ff;
-	--color-portway-500: #7c6cff;
-	--color-portway-600: #6a57f5;
-	--color-portway-700: #5b4bea;
-	--color-portway-800: #4b3bd6;
-	--color-portway-900: #3d31ae;
-	--color-portway-950: #241c6b;
+	--color-portway-50: #eef5ff;
+	--color-portway-100: #d9e8ff;
+	--color-portway-200: #b8d4fd;
+	--color-portway-300: #84b1f5;
+	--color-portway-400: #5993f0;
+	--color-portway-500: #3a82ee;
+	--color-portway-600: #1f6feb;
+	--color-portway-700: #1a5ec8;
+	--color-portway-800: #184d9f;
+	--color-portway-900: #18427d;
+	--color-portway-950: #11294d;
+}
+
+/* Links and ports need a lighter blue than the button fill in dark mode. */
+@theme inline {
+	--color-link: var(--app-link);
 }
 
 /*
@@ -83,67 +97,89 @@
 .light {
 	color-scheme: light;
 
-	--ui-primary: var(--color-portway-700);
+	--ui-primary: var(--color-portway-600);
+	--app-link: var(--color-portway-700);
+	--ui-success: #17835a;
+	--ui-warning: #935f00;
+	--ui-error: #c0352d;
 
-	--ui-text-dimmed: #8a8a99;
-	--ui-text-muted: #5d5d6b;
-	--ui-text-toned: #3a3a46;
-	--ui-text: #15151c;
+	--ui-text-dimmed: #7f8a96;
+	--ui-text-muted: #5d6875;
+	--ui-text-toned: #46515e;
+	--ui-text: #12181f;
 	--ui-text-highlighted: #000000;
 	--ui-text-inverted: #ffffff;
 
-	--ui-bg: #f7f7fa;
-	--ui-bg-muted: #efeff4;
-	--ui-bg-elevated: #ffffff;
-	--ui-bg-accented: #e9e9f1;
-	--ui-bg-inverted: #0e1015;
+	--ui-bg: #ffffff;
+	--ui-bg-muted: #f4f6f9;
+	--ui-bg-elevated: #edf1f5;
+	--ui-bg-accented: #e6ebf1;
+	--ui-bg-inverted: #0d1216;
 
-	--ui-border: #d6d6e0;
-	--ui-border-muted: #e3e3ea;
-	--ui-border-accented: #b9b9c6;
-	--ui-border-inverted: #0e1015;
+	--ui-border: #d9e0e8;
+	--ui-border-muted: #d9e0e8;
+	--ui-border-accented: #bcc6d1;
+	--ui-border-inverted: #0d1216;
 }
 
 .dark {
 	color-scheme: dark;
 
-	--ui-primary: var(--color-portway-500);
+	--ui-primary: var(--color-portway-600);
+	--app-link: var(--color-portway-300);
+	--ui-success: #3fb68b;
+	--ui-warning: #f0b440;
+	--ui-error: #f47c73;
 
-	--ui-text-dimmed: #5f6672;
-	--ui-text-muted: #9097a3;
-	--ui-text-toned: #c9cdd6;
-	--ui-text: #e8eaf0;
+	--ui-text-dimmed: #5f6975;
+	--ui-text-muted: #838e9b;
+	--ui-text-toned: #abb4bf;
+	--ui-text: #f0f3f6;
 	--ui-text-highlighted: #ffffff;
-	--ui-text-inverted: #0e1015;
+	--ui-text-inverted: #0d1216;
 
-	--ui-bg: #0e1015;
-	--ui-bg-muted: #0a0c10;
-	--ui-bg-elevated: #13161c;
-	--ui-bg-accented: #1e232c;
-	--ui-bg-inverted: #e8eaf0;
+	--ui-bg: #0d1216;
+	--ui-bg-muted: #121820;
+	--ui-bg-elevated: #182029;
+	--ui-bg-accented: #1d2630;
+	--ui-bg-inverted: #f0f3f6;
 
-	--ui-border: #2a2f39;
-	--ui-border-muted: #1f232b;
-	--ui-border-accented: #3a404b;
-	--ui-border-inverted: #e8eaf0;
+	--ui-border: #27303b;
+	--ui-border-muted: #27303b;
+	--ui-border-accented: #3a4654;
+	--ui-border-inverted: #f0f3f6;
 }
 
 html {
 	height: 100%;
 	background: transparent;
-	font-size: 14px;
-}
-@media (min-width: 1600px) {
-	html {
-		font-size: 15px;
-	}
 }
 
 body {
 	height: 100%;
 	margin: 0;
 	background: transparent;
+	/* Set here, not on html: a smaller root would shrink every rem-based size and radius. */
+	font-size: 14px;
+	line-height: 1.4;
 	overflow: hidden;
+	-webkit-user-select: none;
+	user-select: none;
+}
+
+/* Inset so scroll containers do not clip it; Nuxt UI buttons (data-slot) bring their own outline. */
+@layer base {
+	button:not([data-slot]):focus-visible {
+		outline: 2px solid var(--app-link);
+		outline-offset: -2px;
+	}
+}
+
+/* WebKit inherits user-select into fields, which would make them unusable. */
+input,
+textarea {
+	-webkit-user-select: text;
+	user-select: text;
 }
 
 #app {

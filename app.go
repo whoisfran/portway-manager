@@ -68,9 +68,9 @@ func (a *App) ServiceStartup(ctx context.Context, _ wails.ServiceOptions) error 
 // activos para no dejar procesos "aws ssm start-session" huerfanos.
 func (a *App) ServiceShutdown() error {
 	persistMainWindowState()
-	a.tunnelService.StopAll()
+	err := a.tunnelService.StopAll()
 	close(trayDone)
-	return nil
+	return err
 }
 
 // HideToTray oculta la ventana principal en la bandeja del sistema en
@@ -177,6 +177,11 @@ func (a *App) StartTunnel(favoriteID string) (*models.Tunnel, error) {
 
 func (a *App) StopTunnel(id string) error {
 	return a.tunnelService.Stop(id)
+}
+
+// StopAllTunnels detiene todos los tuneles activos, sean SSM o SSH.
+func (a *App) StopAllTunnels() error {
+	return a.tunnelService.StopAll()
 }
 
 func (a *App) ListActiveTunnels() []*models.Tunnel {

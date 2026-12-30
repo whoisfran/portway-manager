@@ -182,6 +182,13 @@ export function StartTunnel(favoriteID: string): $CancellablePromise<models$0.Tu
     return $Call.ByID(1828690041, favoriteID);
 }
 
+/**
+ * StopAllTunnels detiene todos los tuneles activos, sean SSM o SSH.
+ */
+export function StopAllTunnels(): $CancellablePromise<void> {
+    return $Call.ByID(2297774479);
+}
+
 export function StopTunnel(id: string): $CancellablePromise<void> {
     return $Call.ByID(956285503, id);
 }

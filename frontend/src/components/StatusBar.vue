@@ -9,8 +9,7 @@ const prerequisites = usePrerequisitesStore();
 const profilesStore = useProfilesStore();
 const tunnelsStore = useTunnelsStore();
 
-const active = computed(() => tunnelsStore.activeTunnels.filter((t) => t.status === 'running' || t.status === 'starting').length);
-const retrying = computed(() => tunnelsStore.activeTunnels.filter((t) => t.status === 'reconnecting').length);
+const active = computed(() => profilesStore.profiles.filter((p) => tunnelsStore.findFor(p)).length);
 
 onMounted(() => {
   prerequisites.check();
@@ -18,11 +17,11 @@ onMounted(() => {
 </script>
 
 <template>
-  <footer class="flex h-7 shrink-0 items-center gap-4 border-t border-muted px-4 text-[0.8rem] text-muted">
-    <span>{{ active }} activos · {{ retrying }} reintentando · {{ profilesStore.profiles.length }} conexiones</span>
+  <footer class="flex h-[30px] shrink-0 items-center gap-[18px] whitespace-nowrap border-t border-default bg-muted px-[18px] text-[12.5px] text-toned">
+    <span>{{ active }} de {{ profilesStore.profiles.length }} conexiones activas</span>
     <div class="flex-1" />
 
-    <span v-if="prerequisites.loading" class="font-mono">Verificando AWS CLI…</span>
+    <span v-if="prerequisites.loading" >Verificando AWS CLI…</span>
 
     <template v-else-if="prerequisites.result && !prerequisites.result.allOk">
       <span class="flex items-center gap-1.5 text-error">
@@ -34,8 +33,8 @@ onMounted(() => {
     </template>
 
     <template v-else-if="prerequisites.result">
-      <span class="font-mono">aws-cli {{ prerequisites.result.awsCliVersion }}</span>
-      <span class="font-mono">session-manager-plugin {{ prerequisites.result.sessionPluginVersion }}</span>
+      <span class="flex items-center gap-[7px]"><span class="size-[7px] rounded-full bg-success" />AWS CLI {{ prerequisites.result.awsCliVersion }}</span>
+      <span class="flex items-center gap-[7px]"><span class="size-[7px] rounded-full bg-success" />Session Manager Plugin {{ prerequisites.result.sessionPluginVersion }}</span>
     </template>
   </footer>
 </template>
