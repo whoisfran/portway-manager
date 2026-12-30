@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 
@@ -12,9 +13,10 @@ import (
 	"portway-manager/models"
 )
 
+// shortcut: quoted names and names with spaces are skipped, parse quotes here and in configSection if someone needs them.
 var (
-	profileHeaderCredentials = regexp.MustCompile(`^\[([a-zA-Z0-9_.\-]+)\]$`)
-	profileHeaderConfig      = regexp.MustCompile(`^\[profile ([a-zA-Z0-9_.\-]+)\]$`)
+	profileHeaderCredentials = regexp.MustCompile(`^\[([^\]\s'"]+)\]$`)
+	profileHeaderConfig      = regexp.MustCompile(`^\[profile ([^\]\s'"]+)\]$`)
 )
 
 // localAWSProfileLister lee ~/.aws/config y ~/.aws/credentials para
@@ -81,15 +83,15 @@ func (l *localAWSProfileLister) ListProfiles() ([]string, error) {
 // Defaults replica como la AWS CLI resuelve el perfil/region cuando no
 // se le pasa ninguno explicitamente: primero las variables de entorno
 // AWS_PROFILE/AWS_REGION (o sus alias AWS_DEFAULT_PROFILE/
-// AWS_DEFAULT_REGION), y en su defecto el perfil "default" y la region
-// que tenga configurada en ~/.aws/config.
+// AWS_DEFAULT_REGION), y en su defecto el perfil "default" (o el unico
+// que exista) y la region que tenga configurada en ~/.aws/config.
 func (l *localAWSProfileLister) Defaults() models.AWSDefaults {
 	profile := os.Getenv("AWS_PROFILE")
 	if profile == "" {
 		profile = os.Getenv("AWS_DEFAULT_PROFILE")
 	}
 	if profile == "" {
-		profile = "default"
+		profile = l.fallbackProfile()
 	}
 
 	region := os.Getenv("AWS_REGION")
@@ -101,6 +103,19 @@ func (l *localAWSProfileLister) Defaults() models.AWSDefaults {
 	}
 
 	return models.AWSDefaults{Profile: profile, Region: region}
+}
+
+// fallbackProfile returns "" when there are several profiles and none is
+// "default": guessing could point the user at the wrong AWS account.
+func (l *localAWSProfileLister) fallbackProfile() string {
+	profiles, err := l.ListProfiles()
+	if err != nil || slices.Contains(profiles, "default") {
+		return "default"
+	}
+	if len(profiles) == 1 {
+		return profiles[0]
+	}
+	return ""
 }
 
 // regionForProfile busca la clave "region" dentro de la seccion de
