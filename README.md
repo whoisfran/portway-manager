@@ -24,6 +24,23 @@ SSM connections also need, on both platforms:
 
 SSH connections do not need any extra tools. There is no macOS build.
 
+## Install
+
+Download the file for your platform from the
+[latest release](https://github.com/whoisfran/portway-manager/releases/latest).
+
+**Fedora:** install it with `dnf`, which also adds the missing dependencies. The
+package is not signed, so `rpm -i` and `rpm -U` may reject it.
+
+```
+sudo dnf install ./portway-manager_<version>_linux_amd64.fedora.rpm
+```
+
+**Windows:** run `portway-manager_Setup_<version>_windows_x64.exe`, or the
+`arm64` one on ARM computers. It asks for administrator permission. The
+installer is not signed, so SmartScreen may show "Windows protected your PC":
+choose **More info**, then **Run anyway**.
+
 Portway does not update itself. To upgrade, install the new version over the old one.
 
 ## Build prerequisites
