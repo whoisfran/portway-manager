@@ -1,10 +1,10 @@
 import { onTunnelLog, onTunnelStatusChanged } from '@/api/events';
 import { tunnelsApi } from '@/api/tunnels';
-import type { ConnectionProfile, PortStatus, Tunnel } from '@/types/domain';
+import type { ConnectionProfile, LogEntry, PortStatus, Tunnel, TunnelLogLine } from '@/types/domain';
 import { defineStore } from 'pinia';
-import { computed, ref } from 'vue';
+import { computed, ref, shallowRef } from 'vue';
 
-const MAX_LOG_LINES = 200;
+export const MAX_LOG_LINES = 5000;
 const TERMINAL_STATUSES = new Set(['stopped', 'error']);
 
 /**
@@ -16,14 +16,16 @@ const TERMINAL_STATUSES = new Set(['stopped', 'error']);
  * registro, asi que aqui hacemos lo mismo; solo si termino con error
  * se deja constancia en `notice` para que la UI avise (p.ej. un toast).
  *
- * Los logs se guardan por perfil (favoriteId), no por tunel: asi
- * sobreviven a la desconexion -- que es justo cuando el usuario quiere
- * leer por que se cayo -- y se limpian recien al volver a iniciar ese
- * perfil (ver start) o al cerrar la app.
+ * Logs are kept per profile (favoriteId), not per tunnel. The backend
+ * persists them and they are only deleted when the user clears them;
+ * here they are a cache of the connections opened so far (see loadLogs).
  */
 export const useTunnelsStore = defineStore('tunnels', () => {
 	const tunnels = ref<Record<string, Tunnel>>({});
-	const logsByProfile = ref<Record<string, string[]>>({});
+	const logsByProfile = shallowRef<Record<string, LogEntry[]>>({});
+	const loadedLogs = new Set<string>();
+	// Live lines received while the history of a profile is being read.
+	const loadingLogs = new Map<string, LogEntry[]>();
 	const loading = ref(false);
 	const error = ref<string | null>(null);
 	const notice = ref<{ tunnel: Tunnel } | null>(null);
@@ -32,9 +34,36 @@ export const useTunnelsStore = defineStore('tunnels', () => {
 		Object.values(tunnels.value).sort((a, b) => (a.startedAt < b.startedAt ? 1 : -1)),
 	);
 
-	function appendLog(favoriteId: string, line: string) {
-		const lines = logsByProfile.value[favoriteId] ?? [];
-		logsByProfile.value = { ...logsByProfile.value, [favoriteId]: [...lines, line].slice(-MAX_LOG_LINES) };
+	function setLogs(favoriteId: string, entries: LogEntry[]) {
+		logsByProfile.value = { ...logsByProfile.value, [favoriteId]: entries.slice(-MAX_LOG_LINES) };
+	}
+
+	// Lines of profiles never loaded are dropped: they are already on disk.
+	function appendLog({ favoriteId, ...entry }: TunnelLogLine) {
+		const buffer = loadingLogs.get(favoriteId);
+		if (buffer) {
+			buffer.push(entry);
+			return;
+		}
+		const entries = logsByProfile.value[favoriteId];
+		if (entries) setLogs(favoriteId, [...entries, entry]);
+	}
+
+	async function loadLogs(favoriteId: string): Promise<void> {
+		if (loadedLogs.has(favoriteId) || loadingLogs.has(favoriteId)) return;
+		const buffer: LogEntry[] = [];
+		loadingLogs.set(favoriteId, buffer);
+		try {
+			const history = await tunnelsApi.logs(favoriteId);
+			const lastAt = history.at(-1)?.at ?? 0;
+			setLogs(favoriteId, [...history, ...buffer.filter((e) => e.at > lastAt)]);
+			loadedLogs.add(favoriteId);
+		} catch (err) {
+			setLogs(favoriteId, [...(logsByProfile.value[favoriteId] ?? []), ...buffer]);
+			throw err;
+		} finally {
+			loadingLogs.delete(favoriteId);
+		}
 	}
 
 	function handleStatus(tunnel: Tunnel) {
@@ -52,7 +81,7 @@ export const useTunnelsStore = defineStore('tunnels', () => {
 	function subscribe() {
 		if (stopListening) return;
 		const offStatus = onTunnelStatusChanged(handleStatus);
-		const offLog = onTunnelLog(({ favoriteId, line }) => appendLog(favoriteId, line));
+		const offLog = onTunnelLog(appendLog);
 		stopListening = () => {
 			offStatus();
 			offLog();
@@ -73,9 +102,6 @@ export const useTunnelsStore = defineStore('tunnels', () => {
 	}
 
 	async function start(favoriteId: string): Promise<Tunnel> {
-		// Antes de llamar al backend: las lineas que emita la sesion nueva
-		// (incluido un posible error de arranque) ya caen en el log limpio.
-		clearLogs(favoriteId);
 		const tunnel = await tunnelsApi.start(favoriteId);
 		tunnels.value = { ...tunnels.value, [tunnel.id]: tunnel };
 		return tunnel;
@@ -98,9 +124,17 @@ export const useTunnelsStore = defineStore('tunnels', () => {
 		return tunnelsApi.checkPort(localPort);
 	}
 
-	function clearLogs(favoriteId: string) {
+	async function clearLogs(favoriteId: string): Promise<void> {
+		await tunnelsApi.clearLogs(favoriteId);
+		setLogs(favoriteId, []);
+		loadedLogs.add(favoriteId);
+	}
+
+	/** Drops the cached lines of a deleted profile. */
+	function forgetLogs(favoriteId: string) {
 		const { [favoriteId]: _removed, ...rest } = logsByProfile.value;
 		logsByProfile.value = rest;
+		loadedLogs.delete(favoriteId);
 	}
 
 	function findFor(profile: ConnectionProfile): Tunnel | undefined {
@@ -119,7 +153,9 @@ export const useTunnelsStore = defineStore('tunnels', () => {
 		stop,
 		stopAll,
 		checkPort,
+		loadLogs,
 		clearLogs,
+		forgetLogs,
 		findFor,
 	};
 });

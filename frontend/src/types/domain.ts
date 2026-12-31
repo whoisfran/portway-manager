@@ -122,11 +122,15 @@ export type PortStatus = {
 	conflictLabel?: string;
 };
 
-export type TunnelLogLine = {
-	id: string;
-	favoriteId: string;
+export type LogEntry = {
+	/** Unix microseconds; unique, so it also orders and keys the entries. */
+	at: number;
+	/** 'session' | 'app' | 'stdout' | 'stderr' in practice; open string like `type`. */
+	source: string;
 	line: string;
 };
+
+export type TunnelLogLine = LogEntry & { favoriteId: string };
 
 /** Perfil/region que la AWS CLI usaria si no se le indica ninguno, para preseleccionar el formulario. */
 export type AwsDefaults = {

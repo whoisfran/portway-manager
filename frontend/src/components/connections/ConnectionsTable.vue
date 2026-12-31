@@ -12,7 +12,7 @@ import { useProfilesStore } from '@/stores/profiles';
 import { useTunnelsStore } from '@/stores/tunnels';
 import type { ConnectionProfile } from '@/types/domain';
 import type { DropdownMenuItem } from '@nuxt/ui';
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
 const profilesStore = useProfilesStore();
 const tunnelsStore = useTunnelsStore();
@@ -104,6 +104,14 @@ const rows = computed(() => {
     });
 });
 
+// The detail panel takes height from the table; post flush so it is already laid out.
+const scroller = ref<HTMLElement | null>(null);
+watch(
+  () => profileUi.selectedProfileId,
+  () => scroller.value?.querySelector('tr[data-selected]')?.scrollIntoView({ block: 'nearest' }),
+  { flush: 'post' },
+);
+
 const menuItems = (profile: ConnectionProfile): DropdownMenuItem[][] => [
   [
     { label: 'Editar', icon: icons.edit, onSelect: () => profileUi.openEdit(profile) },
@@ -118,7 +126,7 @@ const actionUi = { leadingIcon: 'size-[17px]' };
 </script>
 
 <template>
-  <main class="flex min-w-0 flex-1 flex-col px-6 pt-5">
+  <main class="flex min-h-0 min-w-0 flex-1 flex-col px-6 pt-5">
     <div class="mb-3.5 flex flex-wrap items-center gap-2">
       <h1 class="min-w-0 flex-1 truncate text-[21px] font-bold tracking-tight">{{ heading }}</h1>
       <button v-for="pill in pills" :key="pill.value" type="button" :aria-pressed="profileUi.statusFilter === pill.value"
@@ -134,7 +142,7 @@ const actionUi = { leadingIcon: 'size-[17px]' };
         @click="profileUi.openCreate" />
     </div>
 
-    <div class="@container min-h-0 flex-1 overflow-auto">
+    <div ref="scroller" class="@container min-h-0 flex-1 scroll-pt-[34px] overflow-auto">
       <div v-if="profilesStore.loading" class="flex flex-col items-center justify-center gap-2 py-10">
         <CircularProgress class="h-6 w-6" />
         <span class="select-none text-[13px]">Cargando…</span>
@@ -159,11 +167,11 @@ const actionUi = { leadingIcon: 'size-[17px]' };
         </thead>
         <tbody>
           <tr v-for="row in rows" :key="row.profile.id" class="cursor-pointer"
-            :class="row.selected ? 'bg-primary/13' : 'hover:bg-elevated'"
+            :class="row.selected ? 'bg-primary/13' : 'hover:bg-elevated'" :data-selected="row.selected || undefined"
             @click="profileUi.selectProfile(row.selected ? null : row.profile.id)">
             <th scope="row" :class="td" class="font-normal">
               <div class="flex items-center gap-3">
-                <span class="grid size-9 shrink-0 place-items-center rounded-[9px]" :class="row.service.class">
+                <span class="grid size-9 shrink-0 place-items-center rounded-[9px]" :class="row.service.class" :title="row.service.label">
                   <UIcon :name="row.service.icon" class="size-5" />
                 </span>
                 <span class="flex min-w-0 flex-col items-start">

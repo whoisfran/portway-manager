@@ -82,6 +82,8 @@
 /* Links and ports need a lighter blue than the button fill in dark mode. */
 @theme inline {
 	--color-link: var(--app-link);
+	--color-log-cyan: var(--app-log-cyan);
+	--color-log-pink: var(--app-log-pink);
 }
 
 /*
@@ -99,6 +101,8 @@
 
 	--ui-primary: var(--color-portway-600);
 	--app-link: var(--color-portway-700);
+	--app-log-cyan: #0b7285;
+	--app-log-pink: #b02a6b;
 	--ui-success: #17835a;
 	--ui-warning: #935f00;
 	--ui-error: #c0352d;
@@ -127,6 +131,8 @@
 
 	--ui-primary: var(--color-portway-600);
 	--app-link: var(--color-portway-300);
+	--app-log-cyan: #56cfe1;
+	--app-log-pink: #f28cb8;
 	--ui-success: #3fb68b;
 	--ui-warning: #f0b440;
 	--ui-error: #f47c73;

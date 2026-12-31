@@ -21,8 +21,10 @@ onMounted(() => {
 
 async function remove() {
   if (!profileUi.deletingProfile) return;
+  const { id } = profileUi.deletingProfile;
   try {
-    await profilesStore.remove(profileUi.deletingProfile.id);
+    await profilesStore.remove(id);
+    tunnelsStore.forgetLogs(id);
   } catch (err) {
     toast.add({ title: 'No se pudo eliminar el perfil', description: (err as Error).message, color: 'error' });
   }
@@ -30,10 +32,12 @@ async function remove() {
 </script>
 
 <template>
-  <div class="relative flex min-h-0 flex-1 overflow-hidden">
+  <div class="flex min-h-0 flex-1 overflow-hidden">
     <ConnectionsSidebar />
-    <ConnectionsTable />
-    <ConnectionDetailPanel />
+    <div class="flex min-h-0 min-w-0 flex-1 flex-col">
+      <ConnectionsTable />
+      <ConnectionDetailPanel />
+    </div>
   </div>
 
   <ConfirmModal v-model:open="profileUi.deleteOpen" title="Eliminar perfil"

@@ -20,6 +20,8 @@ declare module 'vue' {
     ConnectionsTable: typeof import('./src/components/connections/ConnectionsTable.vue')['default']
     ConnectionsWorkspace: typeof import('./src/components/connections/ConnectionsWorkspace.vue')['default']
     EnvBadge: typeof import('./src/components/connections/EnvBadge.vue')['default']
+    LogLine: typeof import('./src/components/connections/LogLine.vue')['default']
+    LogViewer: typeof import('./src/components/connections/LogViewer.vue')['default']
     ProfileFormModal: typeof import('./src/components/profiles/ProfileFormModal.vue')['default']
     RouterLink: typeof import('vue-router')['RouterLink']
     RouterView: typeof import('vue-router')['RouterView']
