@@ -23,7 +23,7 @@ jobs:
           - windows/arm64
     steps:
       - name: Checkout source code
-        uses: actions/checkout@v3
+        uses: actions/checkout@v7
 
       - name: Normalise platform tag
         id: normalise_platform
@@ -63,7 +63,7 @@ jobs:
           go-version: '1.27'
 
       - name: Install chocolatey
-        uses: crazy-max/ghaction-chocolatey@v2
+        uses: crazy-max/ghaction-chocolatey@v4
         with:
           args: install nsis jq
 
@@ -72,7 +72,7 @@ jobs:
         run: go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0
 
       - name: Setup Node
-        uses: actions/setup-node@v3
+        uses: actions/setup-node@v7
         with:
           node-version: 22
 
@@ -101,7 +101,7 @@ jobs:
         run: Rename-Item -Path "portway-manager-${{ steps.normalise_platform_name.outputs.pname }}-installer.exe" -NewName "portway-manager_Setup_${{ steps.normalise_version.outputs.version }}_${{ steps.normalise_platform.outputs.tag }}.exe"
 
       - name: Upload release asset (Installer)
-        uses: softprops/action-gh-release@v1
+        uses: softprops/action-gh-release@v3
         with:
           tag_name: v${{ steps.normalise_version.outputs.version }}
           files: ./bin/portway-manager_Setup_${{ steps.normalise_version.outputs.version }}_${{ steps.normalise_platform.outputs.tag }}.exe

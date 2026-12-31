@@ -22,7 +22,7 @@ jobs:
 
     steps:
       - name: Checkout source code
-        uses: actions/checkout@v3
+        uses: actions/checkout@v7
 
       - name: Normalise platform tag
         id: normalise_platform
@@ -65,7 +65,7 @@ jobs:
         run: go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0
 
       - name: Setup Node
-        uses: actions/setup-node@v3
+        uses: actions/setup-node@v7
         with:
           node-version: 22
 
@@ -133,7 +133,7 @@ jobs:
         run: mv "portway-manager_${{ steps.normalise_version.outputs.version }}_amd64.rpm" "portway-manager_${{ steps.normalise_version.outputs.version }}_${{ steps.normalise_platform.outputs.tag }}.fedora.rpm"
 
       - name: Upload release asset
-        uses: softprops/action-gh-release@v1
+        uses: softprops/action-gh-release@v3
         with:
           tag_name: v${{ steps.normalise_version.outputs.version }}
           files: |
