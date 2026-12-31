@@ -7,7 +7,26 @@ profiles and open port-forwarding tunnels through AWS Systems Manager (SSM) or S
 
 Project settings (product name, version, dev mode) live in `build/config.yml`.
 
-## Prerequisites
+## Requirements
+
+| | Linux (Fedora) | Windows |
+| --- | --- | --- |
+| System | Fedora, x86_64 | Windows 10 or later, x64 or arm64 |
+| Web runtime | GTK 4 and WebKitGTK 6.0, installed by the RPM | WebView2, added by the installer if missing |
+| SSH credentials | A Secret Service provider, such as GNOME Keyring or KWallet | Credential Manager, built in |
+| Tray icon | On GNOME, the AppIndicator and KStatusNotifierItem Support extension | Built in |
+
+SSM connections also need, on both platforms:
+
+- [AWS CLI v2](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html)
+- [Session Manager plugin](https://docs.aws.amazon.com/systems-manager/latest/userguide/session-manager-working-with-install-plugin.html)
+- An AWS profile configured on the computer, with permission to start SSM sessions
+
+SSH connections do not need any extra tools. There is no macOS build.
+
+Portway does not update itself. To upgrade, install the new version over the old one.
+
+## Build prerequisites
 
 - Go 1.27+, Node 22+
 - Wails v3 CLI: `go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0`
