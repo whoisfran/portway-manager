@@ -158,6 +158,15 @@ export interface Instance {
     "pingStatus": string;
 }
 
+export interface LogEntry {
+    /**
+     * At is in unix microseconds (fits a JS number) and is unique, so it doubles as ordering key.
+     */
+    "at": number;
+    "source": string;
+    "line": string;
+}
+
 /**
  * PortStatus es el resultado de comprobar si un puerto local esta
  * disponible para usarse en un tunel, pensado para que el frontend lo

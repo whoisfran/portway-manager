@@ -29,6 +29,7 @@ type App struct {
 	tunnelStrategies       domain.TunnelStrategyRegistry
 	settingsRepository     domain.SettingsRepository
 	updateChecker          domain.UpdateChecker
+	logStore               domain.TunnelLogStore
 }
 
 func NewApp(
@@ -42,6 +43,7 @@ func NewApp(
 	tunnelStrategies domain.TunnelStrategyRegistry,
 	settingsRepository domain.SettingsRepository,
 	updateChecker domain.UpdateChecker,
+	logStore domain.TunnelLogStore,
 ) *App {
 	return &App{
 		tunnelService:          tunnelService,
@@ -54,6 +56,7 @@ func NewApp(
 		tunnelStrategies:       tunnelStrategies,
 		settingsRepository:     settingsRepository,
 		updateChecker:          updateChecker,
+		logStore:               logStore,
 	}
 }
 
@@ -195,6 +198,15 @@ func (a *App) ListActiveTunnels() []*models.Tunnel {
 // si hay que pedirle que elija otro puerto (lo ocupa el sistema).
 func (a *App) CheckLocalPort(port int) models.PortStatus {
 	return a.tunnelService.CheckPort(port)
+}
+
+// GetTunnelLogs returns the stored log of a connection, oldest first.
+func (a *App) GetTunnelLogs(favoriteID string) ([]models.LogEntry, error) {
+	return a.logStore.Read(favoriteID)
+}
+
+func (a *App) ClearTunnelLogs(favoriteID string) error {
+	return a.logStore.Clear(favoriteID)
 }
 
 // ---------- Perfiles de conexion guardados ----------

@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"strings"
 	"sync"
 	"time"
@@ -63,6 +64,7 @@ type tunnelManager struct {
 	publisher         domain.EventPublisher
 	portChecker       domain.PortAvailabilityChecker
 	settings          domain.SettingsRepository
+	logs              domain.TunnelLogStore
 	maxReconnectTries int
 	reconnectBackoff  time.Duration
 	stableAfter       time.Duration
@@ -71,14 +73,16 @@ type tunnelManager struct {
 // NewTunnelService crea un TunnelService a partir del registro que
 // resuelve la estrategia (SSM o SSH) de cada solicitud, el publisher
 // que notificara sus cambios de estado, el checker que valida que el
-// puerto local no este ya ocupado antes de intentar abrir el tunel, y
-// el repositorio de ajustes del que lee si toca reconectar solo un
-// tunel que se cayo inesperadamente (ver reconnect).
+// puerto local no este ya ocupado antes de intentar abrir el tunel, el
+// repositorio de ajustes del que lee si toca reconectar solo un tunel
+// que se cayo inesperadamente (ver reconnect), y el almacen donde
+// queda el log de cada conexion.
 func NewTunnelService(
 	strategies domain.TunnelStrategyRegistry,
 	publisher domain.EventPublisher,
 	portChecker domain.PortAvailabilityChecker,
 	settings domain.SettingsRepository,
+	logs domain.TunnelLogStore,
 ) TunnelService {
 	return &tunnelManager{
 		tunnels:           make(map[string]*models.Tunnel),
@@ -87,6 +91,7 @@ func NewTunnelService(
 		publisher:         publisher,
 		portChecker:       portChecker,
 		settings:          settings,
+		logs:              logs,
 		maxReconnectTries: defaultMaxReconnectAttempts,
 		reconnectBackoff:  defaultReconnectBackoff,
 		stableAfter:       defaultStableAfter,
@@ -143,7 +148,7 @@ func (m *tunnelManager) Start(req models.TunnelRequest) (*models.Tunnel, error) 
 		m.mu.Lock()
 		delete(m.tunnels, tunnel.ID)
 		m.mu.Unlock()
-		m.logf(tunnel.ID, req.FavoriteID, "no se pudo iniciar el tunel: %v", err)
+		m.logf(req.FavoriteID, "no se pudo iniciar el tunel: %v", err)
 
 		tunnel.Status = "error"
 		tunnel.Message = err.Error()
@@ -162,6 +167,7 @@ func (m *tunnelManager) Start(req models.TunnelRequest) (*models.Tunnel, error) 
 	snapshot := *tunnel
 	m.mu.Unlock()
 
+	m.emit(req.FavoriteID, models.LogSourceSession, "Sesión iniciada")
 	go m.await(tunnel.ID, req, session)
 
 	return &snapshot, nil
@@ -173,7 +179,7 @@ func (m *tunnelManager) Start(req models.TunnelRequest) (*models.Tunnel, error) 
 func (m *tunnelManager) discard(id, favoriteID string, session domain.RunningSession) {
 	go m.runSession(id, favoriteID, session, nil)
 	if err := session.Kill(); err != nil {
-		m.logf(id, favoriteID, "no se pudo cerrar la sesion: %v", err)
+		m.logf(favoriteID, "no se pudo cerrar la sesion: %v", err)
 	}
 }
 
@@ -216,17 +222,23 @@ func (m *tunnelManager) CheckPort(localPort int) models.PortStatus {
 	return models.PortStatus{Available: true}
 }
 
+// emit stores a log line and then publishes it. The order matters: the
+// frontend assumes a published line is already readable from the store.
+func (m *tunnelManager) emit(favoriteID, source, line string) {
+	entry, err := m.logs.Append(favoriteID, source, line)
+	if err != nil {
+		log.Printf("no se pudo guardar el log de %s: %v", favoriteID, err)
+	}
+	m.publisher.Publish("tunnel:log", models.TunnelLogEvent{FavoriteID: favoriteID, LogEntry: entry})
+}
+
 // logf publica una linea de log propia de la app (no del proceso) en
 // el mismo canal que la salida de la sesion, para que el usuario vea
 // en un solo lugar los reintentos, las desconexiones y su motivo. Va
-// con favoriteId para que el frontend conserve el historial por perfil
-// aun despues de que el tunel se retira del registro.
-func (m *tunnelManager) logf(id, favoriteID, format string, args ...any) {
-	m.publisher.Publish("tunnel:log", map[string]string{
-		"id":         id,
-		"favoriteId": favoriteID,
-		"line":       "[portway] " + fmt.Sprintf(format, args...),
-	})
+// por favoriteID para que el historial se conserve por perfil aun
+// despues de que el tunel se retira del registro.
+func (m *tunnelManager) logf(favoriteID, format string, args ...any) {
+	m.emit(favoriteID, models.LogSourceApp, "[portway] "+fmt.Sprintf(format, args...))
 }
 
 // pump lee la salida de la sesion linea por linea, la reenvia como
@@ -234,7 +246,7 @@ func (m *tunnelManager) logf(id, favoriteID, format string, args ...any) {
 // de la caida). Solo stdout marca el tunel como "running": la AWS CLI
 // escribe sus errores (credenciales, TargetNotConnected, etc) en
 // stderr, y eso no significa que la sesion haya arrancado.
-func (m *tunnelManager) pump(id, favoriteID string, pipe io.Reader, marksRunning bool, onRunning func()) string {
+func (m *tunnelManager) pump(id, favoriteID, source string, pipe io.Reader, onRunning func()) string {
 	scanner := bufio.NewScanner(pipe)
 	scanner.Buffer(make([]byte, 64*1024), 1024*1024)
 
@@ -244,18 +256,14 @@ func (m *tunnelManager) pump(id, favoriteID string, pipe io.Reader, marksRunning
 		if strings.TrimSpace(line) != "" {
 			last = strings.TrimSpace(line)
 		}
-		if marksRunning && m.markRunning(id) && onRunning != nil {
+		if source == models.LogSourceStdout && m.markRunning(id) && onRunning != nil {
 			onRunning()
 		}
-		m.publisher.Publish("tunnel:log", map[string]string{
-			"id":         id,
-			"favoriteId": favoriteID,
-			"line":       line,
-		})
+		m.emit(favoriteID, source, line)
 	}
 
 	if err := scanner.Err(); err != nil {
-		m.logf(id, favoriteID, "error leyendo la salida de la sesion: %v", err)
+		m.logf(favoriteID, "error leyendo la salida de la sesion: %v", err)
 	}
 	return last
 }
@@ -292,11 +300,11 @@ func (m *tunnelManager) runSession(id, favoriteID string, session domain.Running
 	wg.Add(2)
 	go func() {
 		defer wg.Done()
-		lastOut = m.pump(id, favoriteID, session.Stdout(), true, onRunning)
+		lastOut = m.pump(id, favoriteID, models.LogSourceStdout, session.Stdout(), onRunning)
 	}()
 	go func() {
 		defer wg.Done()
-		lastErr = m.pump(id, favoriteID, session.Stderr(), false, nil)
+		lastErr = m.pump(id, favoriteID, models.LogSourceStderr, session.Stderr(), nil)
 	}()
 	wg.Wait()
 
@@ -326,7 +334,7 @@ func (m *tunnelManager) await(id string, req models.TunnelRequest, session domai
 		if attempt > 0 {
 			n := attempt
 			onRunning = func() {
-				m.logf(id, req.FavoriteID, "conexion restablecida (reintento %d/%d)", n, m.maxReconnectTries)
+				m.logf(req.FavoriteID, "conexion restablecida (reintento %d/%d)", n, m.maxReconnectTries)
 			}
 		}
 
@@ -354,7 +362,7 @@ func (m *tunnelManager) await(id string, req models.TunnelRequest, session domai
 		}
 
 		cause := describeExit(exitErr, lastLine)
-		m.logf(id, req.FavoriteID, "conexion perdida: %s", cause)
+		m.logf(req.FavoriteID, "conexion perdida: %s", cause)
 
 		session, attempt = m.reconnect(id, req, attempt, cause)
 		if session == nil {
@@ -415,7 +423,7 @@ func (m *tunnelManager) reconnect(id string, req models.TunnelRequest, attempt i
 		snapshot := *tunnel
 		m.mu.Unlock()
 		m.publisher.Publish("tunnel:status", &snapshot)
-		m.logf(id, req.FavoriteID, "reintento %d/%d en %s...", attempt, m.maxReconnectTries, m.reconnectBackoff)
+		m.logf(req.FavoriteID, "reintento %d/%d en %s...", attempt, m.maxReconnectTries, m.reconnectBackoff)
 
 		time.Sleep(m.reconnectBackoff)
 
@@ -433,7 +441,7 @@ func (m *tunnelManager) reconnect(id string, req models.TunnelRequest, attempt i
 		}
 		if err != nil {
 			cause = err.Error()
-			m.logf(id, req.FavoriteID, "reintento %d/%d fallo: %s", attempt, m.maxReconnectTries, cause)
+			m.logf(req.FavoriteID, "reintento %d/%d fallo: %s", attempt, m.maxReconnectTries, cause)
 			continue
 		}
 
@@ -453,7 +461,7 @@ func (m *tunnelManager) reconnect(id string, req models.TunnelRequest, attempt i
 		startedSnapshot := *tunnel
 		m.mu.Unlock()
 		m.publisher.Publish("tunnel:status", &startedSnapshot)
-		m.logf(id, req.FavoriteID, "reintento %d/%d: sesion iniciada, esperando conexion...", attempt, m.maxReconnectTries)
+		m.logf(req.FavoriteID, "reintento %d/%d: sesion iniciada, esperando conexion...", attempt, m.maxReconnectTries)
 
 		return session, attempt
 	}
@@ -477,7 +485,7 @@ func (m *tunnelManager) fail(id, favoriteID, reason string) {
 	snapshot := *tunnel
 	m.mu.Unlock()
 
-	m.logf(id, favoriteID, "tunel desconectado: %s", reason)
+	m.logf(favoriteID, "tunel desconectado: %s", reason)
 	m.publisher.Publish("tunnel:status", &snapshot)
 }
 
@@ -532,7 +540,7 @@ func (m *tunnelManager) Stop(id string) error {
 	if sessionOK {
 		killErr = session.Kill()
 	}
-	m.logf(id, snapshot.Request.FavoriteID, "tunel desconectado")
+	m.emit(snapshot.Request.FavoriteID, models.LogSourceSession, "Sesión detenida")
 	m.publisher.Publish("tunnel:status", &snapshot)
 	return killErr
 }

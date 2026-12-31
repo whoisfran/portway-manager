@@ -40,6 +40,10 @@ export function CheckPrerequisites(): $CancellablePromise<models$0.Prerequisites
     return $Call.ByID(1152583366);
 }
 
+export function ClearTunnelLogs(favoriteID: string): $CancellablePromise<void> {
+    return $Call.ByID(1968206591, favoriteID);
+}
+
 export function DeleteFavorite(id: string): $CancellablePromise<void> {
     return $Call.ByID(224129662, id);
 }
@@ -79,6 +83,13 @@ export function GetAwsDefaults(): $CancellablePromise<models$0.AWSDefaults> {
  */
 export function GetSettings(): $CancellablePromise<models$0.AppSettings> {
     return $Call.ByID(2554697378);
+}
+
+/**
+ * GetTunnelLogs returns the stored log of a connection, oldest first.
+ */
+export function GetTunnelLogs(favoriteID: string): $CancellablePromise<models$0.LogEntry[] | null> {
+    return $Call.ByID(3707372042, favoriteID);
 }
 
 /**

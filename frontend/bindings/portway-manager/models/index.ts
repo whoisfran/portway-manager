@@ -14,6 +14,7 @@ export type {
     ImportFailure,
     ImportResult,
     Instance,
+    LogEntry,
     PortStatus,
     Prerequisites,
     Tunnel,

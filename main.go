@@ -46,6 +46,11 @@ func main() {
 		log.Fatalf("no se pudo inicializar los ajustes de la app: %v", err)
 	}
 
+	logStore, err := infrastructure.NewJSONLLogStore()
+	if err != nil {
+		log.Fatalf("no se pudo inicializar el almacen de logs: %v", err)
+	}
+
 	tunnelStrategies := infrastructure.NewTunnelStrategyRegistry(
 		ssm.NewTunnelStrategy(),
 		ssh.NewTunnelStrategy(),
@@ -60,10 +65,10 @@ func main() {
 	secretStore := infrastructure.NewOSKeyringSecretStore()
 	updateChecker := infrastructure.NewGitHubUpdateChecker(githubRepo)
 
-	profileService := application.NewProfileService(profileStore, tunnelStrategies, secretStore)
+	profileService := application.NewProfileService(profileStore, tunnelStrategies, secretStore, logStore)
 
 	portway := NewApp(
-		application.NewTunnelService(tunnelStrategies, eventPublisher, portChecker, settingsStore),
+		application.NewTunnelService(tunnelStrategies, eventPublisher, portChecker, settingsStore, logStore),
 		profileService,
 		application.NewProfileTransferService(profileService),
 		profileExportGateway,
@@ -73,6 +78,7 @@ func main() {
 		tunnelStrategies,
 		settingsStore,
 		updateChecker,
+		logStore,
 	)
 
 	wailsApp := wails.New(wails.Options{

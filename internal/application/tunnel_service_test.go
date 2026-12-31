@@ -112,9 +112,9 @@ func newFakePublisher() *fakePublisher {
 
 func (p *fakePublisher) Publish(event string, payload any) {
 	if event == "tunnel:log" {
-		if entry, ok := payload.(map[string]string); ok {
+		if entry, ok := payload.(models.TunnelLogEvent); ok {
 			p.mu.Lock()
-			p.logs = append(p.logs, entry["line"])
+			p.logs = append(p.logs, entry.Line)
 			p.mu.Unlock()
 		}
 		return
@@ -165,6 +165,7 @@ func newTestManager(strategy *fakeStrategy, settings models.AppSettings) (*tunne
 		publisher:         publisher,
 		portChecker:       fakePortChecker{},
 		settings:          &fakeSettingsRepo{settings: settings},
+		logs:              newFakeLogStore(),
 		maxReconnectTries: defaultMaxReconnectAttempts,
 		reconnectBackoff:  testReconnectBackoff,
 		stableAfter:       defaultStableAfter,
@@ -467,7 +468,7 @@ func TestStop_LogsDisconnection(t *testing.T) {
 	if got := publisher.next(t); got.Status != "stopped" {
 		t.Fatalf("status = %q, quiero stopped", got.Status)
 	}
-	if !publisher.hasLog("tunel desconectado") {
+	if !publisher.hasLog("Sesión detenida") {
 		t.Fatalf("falta la linea de log de desconexion: %v", publisher.logs)
 	}
 }
@@ -553,4 +554,61 @@ func TestStopAll_KillsSessionStillStarting(t *testing.T) {
 		t.Fatal("Start deberia fallar si el tunel se detuvo mientras conectaba")
 	}
 	assertKilled(t, session)
+}
+
+func storedLines(t *testing.T, m *tunnelManager, favoriteID string) []string {
+	t.Helper()
+	entries, err := m.logs.Read(favoriteID)
+	if err != nil {
+		t.Fatalf("Read: %v", err)
+	}
+	lines := make([]string, len(entries))
+	for i, entry := range entries {
+		lines[i] = entry.Line
+	}
+	return lines
+}
+
+func TestStartStop_KeepsPreviousLogLines(t *testing.T) {
+	strategy := &fakeStrategy{favoriteType: models.FavoriteTypeSSM}
+	strategy.startFn = func(int) (domain.RunningSession, error) {
+		return newFakeSession(), nil
+	}
+	m, _ := newTestManager(strategy, models.AppSettings{})
+
+	for range 2 {
+		tunnel, err := m.Start(testRequest(models.FavoriteTypeSSM))
+		if err != nil {
+			t.Fatalf("Start: %v", err)
+		}
+		if err := m.Stop(tunnel.ID); err != nil {
+			t.Fatalf("Stop: %v", err)
+		}
+	}
+
+	got := strings.Join(storedLines(t, m, "fav-1"), ",")
+	want := "Sesión iniciada,Sesión detenida,Sesión iniciada,Sesión detenida"
+	if got != want {
+		t.Fatalf("lines = %q, want %q", got, want)
+	}
+}
+
+func TestLogStoreFailureDoesNotBreakTheTunnel(t *testing.T) {
+	strategy := &fakeStrategy{favoriteType: models.FavoriteTypeSSM}
+	strategy.startFn = func(int) (domain.RunningSession, error) {
+		return newFakeSession(), nil
+	}
+	m, publisher := newTestManager(strategy, models.AppSettings{})
+	m.logs.(*fakeLogStore).err = fmt.Errorf("disk full")
+
+	tunnel, err := m.Start(testRequest(models.FavoriteTypeSSM))
+	if err != nil {
+		t.Fatalf("Start: %v", err)
+	}
+	if !publisher.hasLog("Sesión iniciada") {
+		t.Fatalf("the line should still be published: %v", publisher.logs)
+	}
+	if err := m.Stop(tunnel.ID); err != nil {
+		t.Fatalf("Stop: %v", err)
+	}
 }

@@ -2,6 +2,7 @@ package application
 
 import (
 	"fmt"
+	"sync"
 	"testing"
 
 	"portway-manager/internal/domain"
@@ -63,6 +64,43 @@ func (s *fakeSecretStore) Delete(key string) error {
 	return nil
 }
 
+type fakeLogStore struct {
+	mu      sync.Mutex
+	entries map[string][]models.LogEntry
+	lastAt  int64
+	err     error
+}
+
+func newFakeLogStore() *fakeLogStore {
+	return &fakeLogStore{entries: map[string][]models.LogEntry{}}
+}
+
+func (s *fakeLogStore) Append(favoriteID, source, line string) (models.LogEntry, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.lastAt++
+	entry := models.LogEntry{At: s.lastAt, Source: source, Line: line}
+	if s.err == nil {
+		s.entries[favoriteID] = append(s.entries[favoriteID], entry)
+	}
+	return entry, s.err
+}
+
+func (s *fakeLogStore) Read(favoriteID string) ([]models.LogEntry, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return append([]models.LogEntry{}, s.entries[favoriteID]...), s.err
+}
+
+func (s *fakeLogStore) Clear(favoriteID string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.err == nil {
+		delete(s.entries, favoriteID)
+	}
+	return s.err
+}
+
 // fakeSSHStrategy replica solo las reglas de validacion de
 // internal/infrastructure/ssh.strategy que le importan a estas
 // pruebas, para no depender de ese paquete de infraestructura desde
@@ -111,6 +149,7 @@ func newTestProfileService() (*profileService, *fakeSecretStore) {
 		repo:       newFakeProfileRepo(),
 		strategies: fakeRegistry{strategy: fakeSSHStrategy{}},
 		secrets:    secrets,
+		logs:       newFakeLogStore(),
 	}
 	return svc, secrets
 }
@@ -201,5 +240,43 @@ func TestDeleteRemovesStoredSecrets(t *testing.T) {
 
 	if _, ok := secrets.values[passwordKey(saved.ID)]; ok {
 		t.Error("la contrasena sigue en el SecretStore despues de borrar el favorito")
+	}
+}
+
+func TestDeleteClearsLogs(t *testing.T) {
+	svc, _ := newTestProfileService()
+	logs := svc.logs.(*fakeLogStore)
+
+	saved, err := svc.Save(sshFavorite("s3cr3t"))
+	if err != nil {
+		t.Fatalf("Save() error = %v", err)
+	}
+	if _, err := logs.Append(saved.ID, models.LogSourceStdout, "line"); err != nil {
+		t.Fatalf("Append() error = %v", err)
+	}
+
+	if err := svc.Delete(saved.ID); err != nil {
+		t.Fatalf("Delete() error = %v", err)
+	}
+
+	if entries := logs.entries[saved.ID]; len(entries) != 0 {
+		t.Errorf("logs after deleting the profile = %v", entries)
+	}
+}
+
+func TestDeleteRemovesSecretsEvenIfClearingLogsFails(t *testing.T) {
+	svc, secrets := newTestProfileService()
+
+	saved, err := svc.Save(sshFavorite("s3cr3t"))
+	if err != nil {
+		t.Fatalf("Save() error = %v", err)
+	}
+	svc.logs.(*fakeLogStore).err = fmt.Errorf("disk full")
+
+	if err := svc.Delete(saved.ID); err == nil {
+		t.Fatal("Delete() should report the log error")
+	}
+	if _, ok := secrets.values[passwordKey(saved.ID)]; ok {
+		t.Error("the password is still stored")
 	}
 }

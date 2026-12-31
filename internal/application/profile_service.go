@@ -1,6 +1,7 @@
 package application
 
 import (
+	"errors"
 	"fmt"
 
 	"github.com/google/uuid"
@@ -34,14 +35,16 @@ type profileService struct {
 	repo       domain.ProfileRepository
 	strategies domain.TunnelStrategyRegistry
 	secrets    domain.SecretStore
+	logs       domain.TunnelLogStore
 }
 
 func NewProfileService(
 	repo domain.ProfileRepository,
 	strategies domain.TunnelStrategyRegistry,
 	secrets domain.SecretStore,
+	logs domain.TunnelLogStore,
 ) ProfileService {
-	return &profileService{repo: repo, strategies: strategies, secrets: secrets}
+	return &profileService{repo: repo, strategies: strategies, secrets: secrets, logs: logs}
 }
 
 func (s *profileService) List() ([]models.Favorite, error) {
@@ -109,10 +112,11 @@ func (s *profileService) Delete(id string) error {
 	// Un favorito sin credenciales guardadas (SSM, o SSH por llave sin
 	// passphrase) simplemente no tiene nada que borrar aqui -- ver
 	// domain.SecretStore.Delete.
-	if err := s.secrets.Delete(passwordKey(id)); err != nil {
-		return err
-	}
-	return s.secrets.Delete(passphraseKey(id))
+	return errors.Join(
+		s.logs.Clear(id),
+		s.secrets.Delete(passwordKey(id)),
+		s.secrets.Delete(passphraseKey(id)),
+	)
 }
 
 // hydrateSecrets completa Password/Passphrase desde el SecretStore
